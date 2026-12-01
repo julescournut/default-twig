@@ -181,6 +181,7 @@
                                     <th scope="col" class="text-end">{{ 'Settled'|trans }}</th>
                                     <th scope="col" class="text-end">{{ 'Balance'|trans }}</th>
                                     <th scope="col" class="text-end">{{ 'Days late'|trans }}</th>
+                                    {% if can_update %}<th scope="col"><span class="visually-hidden">{{ 'Actions'|trans }}</span></th>{% endif %}
                                 </tr>
                             </thead>
                             <tbody>
@@ -193,6 +194,9 @@
                                         <td class="text-end" dir="ltr">{{ order.settled }}</td>
                                         <td class="text-end" dir="ltr" data-testid="account-order-balance">{{ order.balance }}</td>
                                         <td class="text-end">{% if order.daysOverdue > 0 %}<span class="badge text-bg-danger" data-testid="account-order-late">{{ order.daysOverdue }}</span>{% else %}-{% endif %}</td>
+                                        {% if can_update %}
+                                            <td class="text-end">{% include '@BackOfficeDefaultTwig/credit/_settle_form.html.twig' with { order_id: order.id, balance: order.balanceRaw, return_to: 'account', today: today, testid: 'account-settle-' ~ order.id } only %}</td>
+                                        {% endif %}
                                     </tr>
                                 {% endfor %}
                             </tbody>
@@ -231,6 +235,7 @@
                                     <th scope="col">{{ 'Reference'|trans }}</th>
                                     <th scope="col">{{ 'Note'|trans }}</th>
                                     <th scope="col">{{ 'Entered by'|trans }}</th>
+                                    {% if can_update %}<th scope="col"><span class="visually-hidden">{{ 'Actions'|trans }}</span></th>{% endif %}
                                 </tr>
                             </thead>
                             <tbody>

@@ -434,6 +434,14 @@
                     </div>
                 </div>
 
+                {% if order_settlements|default(null) %}
+                    <div class="row g-3 mb-3">
+                        <div class="col-12">
+                            {% include '@BackOfficeDefaultTwig/order/_settlements.html.twig' with { order_settlements: order_settlements } only %}
+                        </div>
+                    </div>
+                {% endif %}
+
                 {% if order_company %}
                     <div class="row g-3 mb-3">
                         <div class="col-md-6">

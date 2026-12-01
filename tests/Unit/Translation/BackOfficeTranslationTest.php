@@ -19,6 +19,7 @@ use BackOfficeDefaultTwigBundle\Controller\Company\CompanyController;
 use BackOfficeDefaultTwigBundle\Controller\Company\CompanyRoleController;
 use BackOfficeDefaultTwigBundle\Controller\Configuration\CustomerGroupController;
 use BackOfficeDefaultTwigBundle\Controller\Credit\CustomerAccountController;
+use BackOfficeDefaultTwigBundle\Controller\Credit\SettlementController;
 use BackOfficeDefaultTwigBundle\Controller\Credit\TradeTermsAssignmentController;
 use BackOfficeDefaultTwigBundle\Controller\Credit\TradeTermsController;
 use BackOfficeDefaultTwigBundle\Service\Admin\AdminFailureMessage;
@@ -199,6 +200,10 @@ final class BackOfficeTranslationTest extends TestCase
             'Account unblocked.',
             'One-off overrun allowed.',
             'One-off overrun revoked.',
+            SettlementController::RECORD_LABEL,
+            SettlementController::CANCEL_LABEL,
+            'Settlement entered.',
+            'Settlement cancelled.',
             'Trade terms created.',
             'Trade terms saved.',
             'Trade terms deleted.',

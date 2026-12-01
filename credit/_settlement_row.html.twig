@@ -20,4 +20,20 @@
             </div>
         {% endif %}
     </td>
+    {% if can_update %}
+        <td class="text-end">
+            {% if not cancelled %}
+                <details class="d-inline-block text-start" data-testid="settlement-{{ settlement.id }}-cancel">
+                    <summary class="btn btn-sm btn-outline-danger" data-testid="settlement-{{ settlement.id }}-cancel-open">{{ 'Cancel'|trans }}</summary>
+                    <form method="post" action="{{ path('admin.credit.settlement.cancel', { settlement_id: settlement.id }) }}" class="border rounded p-3 mt-2 bg-body" style="min-width: 16rem" data-testid="settlement-{{ settlement.id }}-cancel-form">
+                        <input type="hidden" name="_token" value="{{ assignToken() }}">
+                        <input type="hidden" name="return" value="{{ return_to }}">
+                        <label class="form-label small mb-1" for="settlement-{{ settlement.id }}-reason">{{ 'Reason of the cancellation'|trans }}</label>
+                        <input type="text" id="settlement-{{ settlement.id }}-reason" name="reason" class="form-control form-control-sm mb-2" maxlength="255" required>
+                        <button type="submit" class="btn btn-sm btn-danger" data-testid="settlement-{{ settlement.id }}-cancel-submit">{{ 'Cancel the settlement'|trans }}</button>
+                    </form>
+                </details>
+            {% endif %}
+        </td>
+    {% endif %}
 </tr>
