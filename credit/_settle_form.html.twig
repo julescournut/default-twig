@@ -10,7 +10,7 @@
 #}
 <details class="d-inline-block text-start" data-testid="{{ testid }}">
     <summary class="btn btn-sm btn-outline-primary" data-testid="{{ testid }}-open"><i class="bi bi-cash-coin" aria-hidden="true"></i> {{ 'Enter a settlement'|trans }}</summary>
-    <form method="post" action="{{ path('admin.credit.settlement.record', { order_id: order_id }) }}" class="border rounded p-3 mt-2 bg-body" style="min-width: 18rem" data-testid="{{ testid }}-form">
+    <form method="post" action="{{ path('admin.credit.settlement.record', { order_id: order_id }) }}" class="border rounded p-3 mt-2 bg-body" data-testid="{{ testid }}-form">
         <input type="hidden" name="_token" value="{{ assignToken() }}">
         <input type="hidden" name="return" value="{{ return_to }}">
         <div class="mb-2">
