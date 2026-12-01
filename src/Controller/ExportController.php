@@ -17,6 +17,7 @@ namespace BackOfficeDefaultTwigBundle\Controller;
 use BackOfficeDefaultTwigBundle\Repository\DataTransferRepository;
 use BackOfficeDefaultTwigBundle\Service\Admin\AdminAccessChecker;
 use BackOfficeDefaultTwigBundle\Service\Admin\DataTransferFormOptions;
+use BackOfficeDefaultTwigBundle\Service\Admin\ExportAccess;
 use BackOfficeDefaultTwigBundle\Service\Admin\ExportLaunchAction;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -41,6 +42,7 @@ final readonly class ExportController
         private DataTransferRepository $repository,
         private DataTransferFormOptions $formOptions,
         private ExportLaunchAction $launchAction,
+        private ExportAccess $exportAccess,
     ) {
     }
 
@@ -54,6 +56,10 @@ final readonly class ExportController
         $export = $this->exportHandler->getExport($id);
         if ($export === null) {
             return new RedirectResponse($this->urls->generate('export.list'));
+        }
+
+        if ($denied = $this->exportAccess->check($export)) {
+            return $denied;
         }
 
         $export->setLocale($this->repository->defaultLocale());
@@ -84,6 +90,11 @@ final readonly class ExportController
         if ($export === null) {
             return new RedirectResponse($this->urls->generate('export.list'));
         }
+
+        if ($denied = $this->exportAccess->check($export)) {
+            return $denied;
+        }
+        $this->exportAccess->logLaunch($export, $request);
 
         return $this->launchAction->launch($export, $request);
     }

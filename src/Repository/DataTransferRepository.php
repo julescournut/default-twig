@@ -15,6 +15,7 @@ declare(strict_types=1);
 namespace BackOfficeDefaultTwigBundle\Repository;
 
 use BackOfficeDefaultTwigBundle\Service\Admin\ImportTemplateBuilder;
+use Thelia\Model\Export;
 use Thelia\Model\ExportCategoryQuery;
 use Thelia\Model\ExportJob;
 use Thelia\Model\ExportJobQuery;
@@ -46,15 +47,21 @@ final readonly class DataTransferRepository
     }
 
     /**
+     * @param (callable(Export): bool)|null $mayRun keeps the exports the administrator may run; every export when null
+     *
      * @return list<array{id: int, title: string, exports: list<array{id: int, ref: string, title: string, description: string, position: int, handler_available: bool}>}>
      */
-    public function findExportCatalogue(string $locale): array
+    public function findExportCatalogue(string $locale, ?callable $mayRun = null): array
     {
         $categories = [];
         foreach (ExportCategoryQuery::create()->orderByPosition()->find() as $category) {
             $category->setLocale($locale);
             $exports = [];
             foreach (ExportQuery::create()->filterByExportCategoryId($category->getId())->orderByPosition()->find() as $export) {
+                // An export of a resource the administrator does not hold is not listed.
+                if (null !== $mayRun && !$mayRun($export)) {
+                    continue;
+                }
                 $export->setLocale($locale);
                 $exports[] = [
                     'id' => (int) $export->getId(),
