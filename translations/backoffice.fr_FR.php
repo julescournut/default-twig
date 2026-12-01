@@ -4415,4 +4415,13 @@ return [
     'Settlement cancellation' => 'Annulation d\'un règlement',
     'Settlement entered.' => 'Règlement enregistré.',
     'Settlement cancelled.' => 'Règlement annulé.',
+    'Due payments' => 'Échéancier',
+    'The orders paid on account that are not settled yet, the oldest due date first. An order with no due date is not invoiced yet and counts as not due.' => 'Les commandes payées sur compte et pas encore soldées, de l\'échéance la plus ancienne à la plus récente. Une commande sans échéance n\'est pas encore facturée et compte comme non échue.',
+    'Lateness' => 'Retard',
+    'Clear the customer filter' => 'Retirer le filtre client',
+    'Clear the company filter' => 'Retirer le filtre société',
+    '%count% order(s) to settle' => '%count% commande(s) à régler',
+    'in the currency of the shop, as the outstanding counts it' => 'dans la devise de la boutique, comme l\'encours les compte',
+    'No order matches: nothing is waiting to be settled.' => 'Aucune commande ne correspond : rien n\'attend un règlement.',
+    'Due payments pagination' => 'Pagination de l\'échéancier',
 ];
