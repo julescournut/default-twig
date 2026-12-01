@@ -39,6 +39,11 @@
                         </button>
                     </form>
                 {% endif %}
+                {% if is_granted('VIEW', 'admin.customer.credit') %}
+                    <a href="{{ path('admin.customer.account.view', { customer_id: customer.id }) }}" class="btn btn-sm btn-outline-secondary" data-testid="customer-account-link">
+                        <i class="bi bi-wallet2" aria-hidden="true"></i> {{ 'Account'|trans }}
+                    </a>
+                {% endif %}
                 {# A module opening an order for the customer puts its button here. #}
                 {{ safe_hook('customer-edit.actions', { customer_id: customer.id, location: 'customer-edit-actions' }) }}
                 {% include '@BackOfficeDefaultTwig/_prev_next_buttons.html.twig' with {

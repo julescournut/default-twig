@@ -1,0 +1,23 @@
+{#
+    One settlement of the history. A cancelled one stays, struck through, with who cancelled it and why:
+    a settlement is never deleted. The note is typed by an administrator: it is escaped, never rendered as HTML.
+#}
+{% set cancelled = settlement.cancelledAt is not null %}
+<tr data-testid="settlement-{{ settlement.id }}"{% if cancelled %} class="text-muted" data-cancelled="1"{% endif %}>
+    <td{% if cancelled %} class="text-decoration-line-through"{% endif %}>{{ settlement.paidAt|format_date('short') }}</td>
+    <td><a href="{{ settlement.orderUrl }}">{{ settlement.orderRef }}</a></td>
+    <td class="text-end{{ cancelled ? ' text-decoration-line-through' : '' }}" dir="ltr" data-testid="settlement-amount">{{ settlement.amountText }}</td>
+    <td{% if cancelled %} class="text-decoration-line-through"{% endif %}>{{ settlement.method }}</td>
+    <td{% if cancelled %} class="text-decoration-line-through"{% endif %}>{{ settlement.reference ?? '-' }}</td>
+    <td data-testid="settlement-note"{% if cancelled %} class="text-decoration-line-through"{% endif %}>{{ settlement.note ?? '-' }}</td>
+    <td>
+        {{ settlement.adminLogin }}
+        {% if cancelled %}
+            <div class="small" data-testid="settlement-cancellation">
+                <span class="badge text-bg-secondary">{{ 'Cancelled'|trans }}</span>
+                {{ 'by %login% on %date%'|trans({ '%login%': settlement.cancelledBy, '%date%': settlement.cancelledAt|format_datetime('short', 'short') }) }}
+                <span data-testid="settlement-cancel-reason">{{ settlement.cancelReason }}</span>
+            </div>
+        {% endif %}
+    </td>
+</tr>

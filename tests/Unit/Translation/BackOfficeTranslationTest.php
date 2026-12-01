@@ -18,6 +18,7 @@ use BackOfficeDefaultTwigBundle\Controller\Company\CompanyBuyerController;
 use BackOfficeDefaultTwigBundle\Controller\Company\CompanyController;
 use BackOfficeDefaultTwigBundle\Controller\Company\CompanyRoleController;
 use BackOfficeDefaultTwigBundle\Controller\Configuration\CustomerGroupController;
+use BackOfficeDefaultTwigBundle\Controller\Credit\CustomerAccountController;
 use BackOfficeDefaultTwigBundle\Controller\Credit\TradeTermsAssignmentController;
 use BackOfficeDefaultTwigBundle\Controller\Credit\TradeTermsController;
 use BackOfficeDefaultTwigBundle\Service\Admin\AdminFailureMessage;
@@ -190,6 +191,14 @@ final class BackOfficeTranslationTest extends TestCase
             TradeTermsAssignmentController::CUSTOMER_LABEL,
             TradeTermsAssignmentController::COMPANY_LABEL,
             TradeTermsAssignmentController::REMOVAL_LABEL,
+            CustomerAccountController::BLOCK_LABEL,
+            CustomerAccountController::UNBLOCK_LABEL,
+            CustomerAccountController::OVERRIDE_LABEL,
+            CustomerAccountController::REVOKE_LABEL,
+            'Account blocked.',
+            'Account unblocked.',
+            'One-off overrun allowed.',
+            'One-off overrun revoked.',
             'Trade terms created.',
             'Trade terms saved.',
             'Trade terms deleted.',
