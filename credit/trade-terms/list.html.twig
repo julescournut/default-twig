@@ -1,0 +1,133 @@
+{% extends '@BackOfficeDefaultTwig/base.html.twig' %}
+
+{% block title %}{{ 'Trade terms'|trans }}{% endblock %}
+{% block body_testid %}trade-terms-list{% endblock %}
+
+{% block breadcrumb %}
+    <nav aria-label="breadcrumb" class="mb-3">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="{{ path('admin.home') }}">{{ 'Home'|trans }}</a></li>
+            <li class="breadcrumb-item"><a href="{{ path('admin.configuration.index') }}">{{ 'Configuration'|trans }}</a></li>
+            <li class="breadcrumb-item active" aria-current="page">{{ 'Trade terms'|trans }}</li>
+        </ol>
+    </nav>
+{% endblock %}
+
+{% block content %}
+    <div class="container-fluid" data-testid="trade-terms-page">
+        <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-3">
+            <h1 class="h3 mb-0">{{ 'Trade terms'|trans }}</h1>
+            {% if is_granted('CREATE', 'admin.customer.credit') %}
+                <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#trade-terms-create-modal" data-testid="trade-terms-create-button">
+                    <i class="bi bi-plus-lg" aria-hidden="true"></i> {{ 'Add trade terms'|trans }}
+                </button>
+            {% endif %}
+        </div>
+
+        <p class="text-muted">
+            {{ 'A set of trade terms names the commercial conditions of a customer: payment delay, credit limit, free delivery threshold, and the payment and delivery modules it allows or denies. It is assigned to a customer group, a customer or a company; the lowest priority wins.'|trans }}
+        </p>
+
+        {% if total == 0 and filters.q == '' and filters.active is null %}
+            <div class="card" data-testid="trade-terms-empty">
+                <div class="card-body text-center py-5">
+                    <i class="bi bi-file-earmark-text fs-1 text-muted" aria-hidden="true"></i>
+                    <h2 class="h5 mt-3">{{ 'No trade terms yet'|trans }}</h2>
+                    <p class="text-muted mb-0">{{ 'Without any set of trade terms, the payment and delivery choices of every customer are unchanged.'|trans }}</p>
+                </div>
+            </div>
+        {% else %}
+            <form method="get" action="{{ path('admin.trade_terms.list') }}" class="row g-2 mb-3" data-testid="trade-terms-filters">
+                <div class="col-md-6">
+                    <label class="form-label" for="trade-terms-filter-q">{{ 'Code'|trans }}</label>
+                    <input type="search" name="q" id="trade-terms-filter-q" class="form-control" value="{{ filters.q }}">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label" for="trade-terms-filter-active">{{ 'State'|trans }}</label>
+                    <select name="active" id="trade-terms-filter-active" class="form-select">
+                        <option value="">{{ 'All'|trans }}</option>
+                        <option value="1"{% if filters.active is same as(true) %} selected{% endif %}>{{ 'Active'|trans }}</option>
+                        <option value="0"{% if filters.active is same as(false) %} selected{% endif %}>{{ 'Inactive'|trans }}</option>
+                    </select>
+                </div>
+                <div class="col-md-3 d-flex align-items-end">
+                    <button type="submit" class="btn btn-outline-primary w-100">{{ 'Filter'|trans }}</button>
+                </div>
+            </form>
+
+            <p class="text-body-secondary small" data-testid="trade-terms-total">{{ '%count% set(s) of trade terms'|trans({'%count%': total}) }}</p>
+
+            {{ component('BoDataTable', {
+                id: 'trade-terms',
+                columns: [
+                    column('code', 'Code'|trans, 'start', 'code'),
+                    column('title', 'Title'|trans, 'start', hideBelow: 'md'),
+                    column('delay', 'Payment delay'|trans, 'end', 'payment_delay_days'),
+                    column('start', 'Delay starts at'|trans, 'start', hideBelow: 'lg'),
+                    column('limit', 'Credit limit'|trans, 'end', 'credit_limit', leftToRight: true),
+                    column('priority', 'Priority'|trans, 'end', 'priority', hideBelow: 'md'),
+                    column('assignments', 'Assignments'|trans, 'end', hideBelow: 'lg'),
+                    column_badge('active', 'State'|trans, { active: 'success', inactive: 'secondary' }, 'center', 'active_label'),
+                    column_actions('_actions', 'Actions'|trans),
+                ],
+                rows: rows,
+                emptyMessage: 'No trade terms match.'|trans,
+                sortField: sort_field,
+                sortDirection: sort_direction,
+            }) }}
+
+            {% if last_page > 1 %}
+                {{ component('BoPagination', {
+                    route: 'admin.trade_terms.list',
+                    currentPage: current_page,
+                    lastPage: last_page,
+                    routeParams: { q: filters.q ?: null, active: filters.active is same as(true) ? 1 : (filters.active is same as(false) ? 0 : null), order: sort_field, direction: sort_direction },
+                    ariaLabel: 'Trade terms pagination'|trans,
+                    testid: 'trade-terms-pagination',
+                }) }}
+            {% endif %}
+        {% endif %}
+    </div>
+
+    {% if is_granted('CREATE', 'admin.customer.credit') %}
+        <div class="modal fade" id="trade-terms-create-modal" tabindex="-1" aria-labelledby="trade-terms-create-title" aria-hidden="true" data-testid="trade-terms-create">
+            <div class="modal-dialog">
+                <form method="post" action="{{ path('admin.trade_terms.create') }}" class="modal-content" data-testid="trade-terms-create-form">
+                    <input type="hidden" name="_token" value="{{ assignToken() }}">
+                    <div class="modal-header">
+                        <h2 class="modal-title h5" id="trade-terms-create-title">{{ 'Create new trade terms'|trans }}</h2>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ 'Close'|trans }}"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="mb-3">
+                            <label class="form-label" for="trade-terms-create-code">{{ 'Code'|trans }}</label>
+                            <input type="text" name="code" id="trade-terms-create-code" class="form-control" required maxlength="64" pattern="[A-Za-z0-9][A-Za-z0-9_.\-]*">
+                            <div class="form-text">{{ 'A stable name for the set, which a deployment can refer to. Letters, digits, dots, dashes and underscores.'|trans }}</div>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label" for="trade-terms-create-title-input">{{ 'Title'|trans }}</label>
+                            <input type="text" name="title" id="trade-terms-create-title-input" class="form-control" maxlength="255">
+                        </div>
+                        <p class="text-muted small mb-0">{{ 'The delay, the credit limit and the other settings are set on the sheet that opens.'|trans }}</p>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">{{ 'Cancel'|trans }}</button>
+                        <button type="submit" class="btn btn-primary" data-testid="trade-terms-create-submit">{{ 'Create'|trans }}</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    {% endif %}
+
+    {% if is_granted('DELETE', 'admin.customer.credit') %}
+        {{ component('BoConfirmDialog', {
+            id: 'trade-terms-delete-modal',
+            title: 'Delete trade terms',
+            formAction: path('admin.trade_terms.delete'),
+            message: 'Do you really want to delete these trade terms? A set assigned to groups, customers or companies is deleted only once confirmed on its own sheet.',
+            testid: 'trade-terms-delete',
+            prefillTrigger: 'data-trade-terms-id',
+            prefillInput: 'trade_terms_id',
+        }) }}
+    {% endif %}
+{% endblock %}

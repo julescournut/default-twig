@@ -1,0 +1,57 @@
+{% extends '@BackOfficeDefaultTwig/base.html.twig' %}
+
+{% block title %}{{ 'Trade terms'|trans }} - {{ terms.code }}{% endblock %}
+{% block body_testid %}trade-terms-view{% endblock %}
+
+{% block breadcrumb %}
+    <nav aria-label="breadcrumb" class="mb-3">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="{{ path('admin.home') }}">{{ 'Home'|trans }}</a></li>
+            <li class="breadcrumb-item"><a href="{{ path('admin.configuration.index') }}">{{ 'Configuration'|trans }}</a></li>
+            <li class="breadcrumb-item"><a href="{{ path('admin.trade_terms.list') }}">{{ 'Trade terms'|trans }}</a></li>
+            <li class="breadcrumb-item active" aria-current="page">{{ terms.code }}</li>
+        </ol>
+    </nav>
+{% endblock %}
+
+{% block content %}
+    <div class="container-fluid" data-testid="trade-terms-sheet">
+        <div class="d-flex flex-wrap gap-2 justify-content-between align-items-start mb-2">
+            <h1 class="h3 mb-0">
+                {{ terms.code }}
+                {% if terms.title %}<small class="text-muted">{{ terms.title }}</small>{% endif %}
+                {% if terms.active %}
+                    <span class="badge text-bg-success align-middle" data-testid="trade-terms-state">{{ 'Active'|trans }}</span>
+                {% else %}
+                    <span class="badge text-bg-secondary align-middle" data-testid="trade-terms-state">{{ 'Inactive'|trans }}</span>
+                {% endif %}
+            </h1>
+        </div>
+
+        {% if confirm_delete and can_delete %}
+            <div class="alert alert-danger" role="alert" data-testid="trade-terms-delete-confirm">
+                <p class="mb-2">{{ 'These trade terms are assigned to %count% group(s), customer(s) or company(ies). Deleting them removes those assignments: the customers concerned fall back to the other terms that apply to them, or to none.'|trans({'%count%': assignment_count}) }}</p>
+                <form method="post" action="{{ path('admin.trade_terms.delete') }}" class="m-0">
+                    <input type="hidden" name="_token" value="{{ assignToken() }}">
+                    <input type="hidden" name="trade_terms_id" value="{{ terms.id }}">
+                    <input type="hidden" name="confirm_assigned" value="1">
+                    <button type="submit" class="btn btn-danger" data-testid="trade-terms-delete-confirm-submit"><i class="bi bi-trash" aria-hidden="true"></i> {{ 'Delete them anyway'|trans }}</button>
+                </form>
+            </div>
+        {% endif %}
+
+        <ul class="nav nav-tabs mb-3" data-testid="trade-terms-tabs">
+            {% for name, label in { settings: 'Settings'|trans, assignments: 'Assignments'|trans } %}
+                <li class="nav-item">
+                    <a class="nav-link{{ tab == name ? ' active' : '' }}" href="{{ path('admin.trade_terms.view', { trade_terms_id: terms.id, tab: name }) }}"{% if tab == name %} aria-current="page"{% endif %} data-testid="trade-terms-tab-{{ name }}">{{ label }}{% if name == 'assignments' %} <span class="badge text-bg-light border">{{ assignment_count }}</span>{% endif %}</a>
+                </li>
+            {% endfor %}
+        </ul>
+
+        {% if tab == 'settings' %}
+            {{ include('@BackOfficeDefaultTwig/credit/trade-terms/_settings.html.twig') }}
+        {% else %}
+            {{ include('@BackOfficeDefaultTwig/credit/trade-terms/_assignments.html.twig') }}
+        {% endif %}
+    </div>
+{% endblock %}

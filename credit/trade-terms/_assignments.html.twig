@@ -1,0 +1,124 @@
+<div data-testid="trade-terms-assignments">
+    <div class="card mb-3">
+        <div class="card-header"><h2 class="h5 mb-0">{{ 'Customer groups'|trans }}</h2></div>
+        <div class="card-body">
+            <form method="post" action="{{ path('admin.trade_terms.assignment_groups', { trade_terms_id: terms.id }) }}" data-testid="trade-terms-groups-form">
+                <input type="hidden" name="_token" value="{{ assignToken() }}">
+                <div data-controller="bo-multiselect-search">
+                    <label class="form-label" for="trade-terms-groups">{{ 'Groups the terms are assigned to'|trans }}</label>
+                    <input type="search" class="form-control mb-2" placeholder="{{ 'Filter…'|trans }}"
+                           data-bo-multiselect-search-target="input"
+                           data-action="input->bo-multiselect-search#filter">
+                    <select id="trade-terms-groups" name="group_ids[]" multiple size="8" class="form-select" data-bo-multiselect-search-target="select" data-testid="trade-terms-groups"{% if not can_update %} disabled{% endif %}>
+                        {% for choice in group_choices %}
+                            <option value="{{ choice.id }}"{% if choice.id in assigned_group_ids %} selected{% endif %}>{{ choice.label }}</option>
+                        {% endfor %}
+                    </select>
+                    <div class="form-text">{{ 'Every customer of a selected group gets the terms. Ctrl/Cmd+click to select several.'|trans }}</div>
+                </div>
+                {% if can_update %}
+                    <div class="d-flex justify-content-end mt-3">
+                        <button type="submit" class="btn btn-primary" data-testid="trade-terms-groups-submit"><i class="bi bi-check2" aria-hidden="true"></i> {{ 'Save the groups'|trans }}</button>
+                    </div>
+                {% endif %}
+            </form>
+        </div>
+    </div>
+
+    <div class="card mb-3" id="trade-terms-assigned">
+        <div class="card-header"><h2 class="h5 mb-0">{{ 'Assigned to'|trans }}</h2></div>
+        <div class="card-body">
+            <p class="text-body-secondary small" data-testid="trade-terms-assignments-total">{{ '%count% assignment(s)'|trans({'%count%': assignments_total}) }}</p>
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-3" data-testid="trade-terms-assignments-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">{{ 'Kind'|trans }}</th>
+                            <th scope="col">{{ 'Name'|trans }}</th>
+                            <th scope="col" class="text-end">{{ 'Priority'|trans }}</th>
+                            <th scope="col"><span class="visually-hidden">{{ 'Actions'|trans }}</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for assignment in assignments %}
+                            <tr data-testid="trade-terms-assignment-{{ assignment.kind }}-{{ assignment.targetId }}">
+                                <td>{{ ({ group: 'Customer group'|trans, customer: 'Customer'|trans, company: 'Company'|trans })[assignment.kind] }}</td>
+                                <td>{{ assignment.name }}</td>
+                                <td class="text-end" data-testid="trade-terms-assignment-priority">{{ priority }}</td>
+                                <td class="text-end">
+                                    {% if can_update %}
+                                        <form method="post" action="{{ path('admin.trade_terms.assignment_delete', { trade_terms_id: terms.id, assignment_id: assignment.id }) }}" class="m-0">
+                                            <input type="hidden" name="_token" value="{{ assignToken() }}">
+                                            <button type="submit" class="btn btn-sm btn-outline-danger" data-testid="trade-terms-assignment-remove-{{ assignment.kind }}-{{ assignment.targetId }}">{{ 'Remove'|trans }}</button>
+                                        </form>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                        {% else %}
+                            <tr><td colspan="4" class="text-muted">{{ 'These trade terms are assigned to nobody yet.'|trans }}</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% if assigned_last_page > 1 %}
+                {{ component('BoPagination', {
+                    route: 'admin.trade_terms.view',
+                    currentPage: assigned_page,
+                    lastPage: assigned_last_page,
+                    pageParam: 'assigned_page',
+                    fragment: 'trade-terms-assigned',
+                    routeParams: { trade_terms_id: terms.id, tab: 'assignments' },
+                    ariaLabel: 'Assignments pagination'|trans,
+                    testid: 'trade-terms-assignments-pagination',
+                }) }}
+            {% endif %}
+        </div>
+    </div>
+
+    {% for kind in ['customer', 'company'] %}
+        {% set can_pick = kind == 'customer' ? can_pick_customers : can_pick_companies %}
+        {% set term = kind == 'customer' ? customer_search : company_search %}
+        {% set too_short = kind == 'customer' ? customer_search_too_short : company_search_too_short %}
+        {% set results = kind == 'customer' ? customer_results : company_results %}
+        <div class="card mb-3" data-testid="trade-terms-{{ kind }}-picker">
+            <div class="card-header"><h2 class="h5 mb-0">{{ kind == 'customer' ? 'Assign to a customer'|trans : 'Assign to a company'|trans }}</h2></div>
+            <div class="card-body">
+                {% if can_pick %}
+                    <form method="get" action="{{ path('admin.trade_terms.view', { trade_terms_id: terms.id }) }}" class="row g-2 align-items-end" data-testid="trade-terms-{{ kind }}-search">
+                        <input type="hidden" name="tab" value="assignments">
+                        <div class="col-md-8">
+                            <label class="form-label" for="trade-terms-{{ kind }}-search-input">{{ kind == 'customer' ? 'Find a customer (name, e-mail or reference)'|trans : 'Find a company (name or SIRET)'|trans }}</label>
+                            <input type="search" id="trade-terms-{{ kind }}-search-input" name="{{ kind }}_search" class="form-control" value="{{ term }}" minlength="{{ search_minimum }}" autocomplete="off">
+                            <div class="form-text">{{ '%minimum% characters at least, %limit% results at most.'|trans({'%minimum%': search_minimum, '%limit%': search_limit}) }}</div>
+                        </div>
+                        <div class="col-md-4">
+                            <button type="submit" class="btn btn-outline-primary w-100">{{ 'Search'|trans }}</button>
+                        </div>
+                    </form>
+                    {% if too_short %}
+                        <p class="text-warning mt-2">{{ 'Type at least %minimum% characters.'|trans({'%minimum%': search_minimum}) }}</p>
+                    {% elseif term != '' %}
+                        <ul class="list-group mt-3" data-testid="trade-terms-{{ kind }}-results">
+                            {% for found in results %}
+                                <li class="list-group-item d-flex justify-content-between align-items-center" data-testid="trade-terms-{{ kind }}-result-{{ found.id }}">
+                                    <span>{{ kind == 'customer' ? found.label : found.name }}</span>
+                                    {% if can_update %}
+                                        <form method="post" action="{{ path(kind == 'customer' ? 'admin.trade_terms.assignment_customer_add' : 'admin.trade_terms.assignment_company_add', { trade_terms_id: terms.id }) }}" class="m-0">
+                                            <input type="hidden" name="_token" value="{{ assignToken() }}">
+                                            <input type="hidden" name="{{ kind }}_id" value="{{ found.id }}">
+                                            <button type="submit" class="btn btn-sm btn-primary" data-testid="trade-terms-{{ kind }}-add-{{ found.id }}">{{ 'Assign'|trans }}</button>
+                                        </form>
+                                    {% endif %}
+                                </li>
+                            {% else %}
+                                <li class="list-group-item text-muted">{{ kind == 'customer' ? 'No customer matches.'|trans : 'No company matches.'|trans }}</li>
+                            {% endfor %}
+                        </ul>
+                    {% endif %}
+                {% else %}
+                    <p class="text-muted small mb-0">{{ kind == 'customer' ? 'The customers are listed and searched only for administrators who may view them.'|trans : 'The companies are listed and searched only for administrators who may view them.'|trans }}</p>
+                {% endif %}
+            </div>
+        </div>
+    {% endfor %}
+</div>

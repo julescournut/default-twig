@@ -18,8 +18,11 @@ use BackOfficeDefaultTwigBundle\Controller\Company\CompanyBuyerController;
 use BackOfficeDefaultTwigBundle\Controller\Company\CompanyController;
 use BackOfficeDefaultTwigBundle\Controller\Company\CompanyRoleController;
 use BackOfficeDefaultTwigBundle\Controller\Configuration\CustomerGroupController;
+use BackOfficeDefaultTwigBundle\Controller\Credit\TradeTermsAssignmentController;
+use BackOfficeDefaultTwigBundle\Controller\Credit\TradeTermsController;
 use BackOfficeDefaultTwigBundle\Service\Admin\AdminFailureMessage;
 use BackOfficeDefaultTwigBundle\Service\Company\CompanyWriteGate;
+use BackOfficeDefaultTwigBundle\Service\Credit\CreditWriteGate;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Finder\Finder;
@@ -167,6 +170,32 @@ final class BackOfficeTranslationTest extends TestCase
             'Role saved.',
             'Role deleted.',
             ...array_values(CompanyPermission::labels()),
+        ]));
+    }
+
+    /**
+     * The credit screens (trade terms, customer account, settlements, due payments): the names of the
+     * actions their controllers pass to the gate, the messages the gate shows once an action went
+     * through, and the refusals worded from a variable, which the reading of the sources does not see.
+     * French is complete; the other catalogues are counted by KNOWN_GAPS, as for every text.
+     */
+    public function testTheTextsOfTheCreditScreensNamedApartAreInFrench(): void
+    {
+        self::assertSame([], self::missingFrom('fr_FR', [
+            CreditWriteGate::GENERIC_FAILURE,
+            TradeTermsController::CREATION_LABEL,
+            TradeTermsController::UPDATE_LABEL,
+            TradeTermsController::DELETION_LABEL,
+            TradeTermsAssignmentController::GROUPS_LABEL,
+            TradeTermsAssignmentController::CUSTOMER_LABEL,
+            TradeTermsAssignmentController::COMPANY_LABEL,
+            TradeTermsAssignmentController::REMOVAL_LABEL,
+            'Trade terms created.',
+            'Trade terms saved.',
+            'Trade terms deleted.',
+            'Company added.',
+            'The credit limit is an amount, zero or more.',
+            'The free delivery threshold is an amount, zero or more.',
         ]));
     }
 
