@@ -109,6 +109,12 @@
                                     </a>
                                 </li>
                             {% endfor %}
+                            <li>
+                                <a class="nav-link" href="{{ path('admin.order-approval.list') }}" data-testid="bo-nav-order-approvals">
+                                    {{ 'Order approvals'|trans }}
+                                    <span class="bo-side-nav__badge bo-side-nav__badge--neutral" data-testid="bo-nav-order-approvals-count">{{ order_approval_pending_count() }}</span>
+                                </a>
+                            </li>
                         {% endif %}
                         {% if canViewQuotes %}
                             <li><a class="nav-link" href="{{ path('admin.quote.list') }}" data-testid="bo-nav-order-quotes">{{ 'Quotes'|trans }}</a></li>
