@@ -1,0 +1,102 @@
+{% extends '@BackOfficeDefaultTwig/base.html.twig' %}
+
+{% block title %}{{ 'Order approvals'|trans }}{% endblock %}
+{% block body_testid %}order-approval-list{% endblock %}
+
+{% block breadcrumb %}
+    <nav aria-label="breadcrumb" class="mb-3">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="{{ path('admin.home') }}">{{ 'Home'|trans }}</a></li>
+            <li class="breadcrumb-item"><a href="{{ path('admin.order.list') }}">{{ 'Orders'|trans }}</a></li>
+            <li class="breadcrumb-item active" aria-current="page">{{ 'Order approvals'|trans }}</li>
+        </ol>
+    </nav>
+{% endblock %}
+
+{% block content %}
+    <div class="container-fluid" data-testid="order-approvals-page">
+        <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-3">
+            <h1 class="h3 mb-0">{{ 'Order approvals'|trans }}</h1>
+            <span class="badge text-bg-warning" data-testid="order-approvals-pending-count">{{ '%count% waiting for a decision'|trans({'%count%': pending_count}) }}</span>
+        </div>
+
+        <p class="text-muted">
+            {{ 'When an order of a buyer goes over a rule of their company, the cart is frozen in an approval request: an approver of the company accepts or rejects it, and the buyer pays only once it is accepted, at the frozen prices. An order is only born from an accepted request.'|trans }}
+        </p>
+
+        {% if total == 0 and not filters.isActive %}
+            <div class="card" data-testid="order-approvals-empty">
+                <div class="card-body text-center py-5">
+                    <i class="bi bi-patch-check fs-1 text-muted" aria-hidden="true"></i>
+                    <h2 class="h5 mt-3">{{ 'No approval request yet'|trans }}</h2>
+                    <p class="text-muted mb-0">{{ 'A request appears here when the order of a buyer goes over the spending limit of the buyer, over the approval threshold of their company, or when their company asks to approve every order. Until then, orders go from the cart to the payment as usual.'|trans }}</p>
+                </div>
+            </div>
+        {% else %}
+            <form method="get" action="{{ path('admin.order-approval.list') }}" class="row g-2 mb-3" data-testid="order-approvals-filters">
+                <div class="col-md-3">
+                    <label class="form-label" for="approval-filter-status">{{ 'Status'|trans }}</label>
+                    <select name="status" id="approval-filter-status" class="form-select">
+                        <option value="">{{ 'All'|trans }}</option>
+                        {% for choice in status_choices %}
+                            <option value="{{ choice.value }}"{% if filters.status and filters.status.value == choice.value %} selected{% endif %}>{{ choice.label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label" for="approval-filter-company">{{ 'Company'|trans }}</label>
+                    <select name="company_id" id="approval-filter-company" class="form-select">
+                        <option value="">{{ 'All'|trans }}</option>
+                        {% for company in company_choices %}
+                            <option value="{{ company.id }}"{% if filters.companyId == company.id %} selected{% endif %}>{{ company.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label" for="approval-filter-requester">{{ 'Buyer'|trans }}</label>
+                    <select name="requester_id" id="approval-filter-requester" class="form-select">
+                        <option value="">{{ 'All'|trans }}</option>
+                        {% for requester in requester_choices %}
+                            <option value="{{ requester.id }}"{% if filters.requesterId == requester.id %} selected{% endif %}>{{ requester.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-3 d-flex align-items-end gap-2">
+                    <button type="submit" class="btn btn-outline-primary flex-grow-1">{{ 'Filter'|trans }}</button>
+                    {% if filters.isActive %}
+                        <a href="{{ path('admin.order-approval.list') }}" class="btn btn-outline-secondary" data-testid="order-approvals-reset">{{ 'Reset'|trans }}</a>
+                    {% endif %}
+                </div>
+            </form>
+
+            <p class="text-body-secondary small" data-testid="order-approvals-total">{{ '%count% approval request(s)'|trans({'%count%': total}) }}</p>
+
+            {{ component('BoDataTable', {
+                id: 'order-approvals',
+                columns: [
+                    column('id', 'ID'|trans, 'start', hideBelow: 'md'),
+                    column('company', 'Company'|trans, 'start'),
+                    column('requester', 'Buyer'|trans, 'start', hideBelow: 'md'),
+                    column('total', 'Total'|trans, 'end', leftToRight: true),
+                    column('created_at', 'Requested on'|trans, 'start', hideBelow: 'lg'),
+                    column('expires_at', 'Expires on'|trans, 'start', hideBelow: 'lg'),
+                    column_badge('state', 'Status'|trans, badges, 'center', 'state_label'),
+                    column_actions('_actions', 'Actions'|trans),
+                ],
+                rows: rows,
+                emptyMessage: 'No approval request matches.'|trans,
+            }) }}
+
+            {% if last_page > 1 %}
+                {{ component('BoPagination', {
+                    route: 'admin.order-approval.list',
+                    currentPage: current_page,
+                    lastPage: last_page,
+                    routeParams: filter_params,
+                    ariaLabel: 'Approval requests pagination'|trans,
+                    testid: 'order-approvals-pagination',
+                }) }}
+            {% endif %}
+        {% endif %}
+    </div>
+{% endblock %}

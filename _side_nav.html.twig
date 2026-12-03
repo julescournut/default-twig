@@ -100,6 +100,12 @@
                                 </a>
                             </li>
                         {% endfor %}
+                        <li>
+                            <a class="nav-link" href="{{ path('admin.order-approval.list') }}" data-testid="bo-nav-order-approvals">
+                                {{ 'Order approvals'|trans }}
+                                <span class="bo-side-nav__badge bo-side-nav__badge--neutral" data-testid="bo-nav-order-approvals-count">{{ order_approval_pending_count() }}</span>
+                            </a>
+                        </li>
                         {% for fragment in hook_block('main.top-menu-order', { fields: 'id,class,url,title' }) %}
                             <li><a class="nav-link" href="{{ fragment.url }}"{% if fragment.id %} id="{{ fragment.id }}"{% endif %}>{{ fragment.title }}</a></li>
                         {% endfor %}

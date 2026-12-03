@@ -1,0 +1,270 @@
+{% extends '@BackOfficeDefaultTwig/base.html.twig' %}
+
+{% set actions_labels = {
+    created: 'Request created'|trans,
+    commented: 'Comment added'|trans,
+    accepted: 'Request accepted'|trans,
+    rejected: 'Request rejected'|trans,
+    expired: 'Request expired'|trans,
+    cancelled: 'Request closed'|trans,
+    extended: 'Delay extended'|trans,
+    reminded: 'Approvers reminded'|trans,
+    resumed: 'Cart rebuilt for the payment'|trans,
+    ordered: 'Order placed'|trans,
+} %}
+
+{% block title %}{{ 'Approval request'|trans }} #{{ approval.id }}{% endblock %}
+{% block body_testid %}order-approval-view{% endblock %}
+
+{% block breadcrumb %}
+    <nav aria-label="breadcrumb" class="mb-3">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="{{ path('admin.home') }}">{{ 'Home'|trans }}</a></li>
+            <li class="breadcrumb-item"><a href="{{ path('admin.order.list') }}">{{ 'Orders'|trans }}</a></li>
+            <li class="breadcrumb-item"><a href="{{ path('admin.order-approval.list') }}">{{ 'Order approvals'|trans }}</a></li>
+            <li class="breadcrumb-item active" aria-current="page">#{{ approval.id }}</li>
+        </ol>
+    </nav>
+{% endblock %}
+
+{% block content %}
+    {% set currency = approval.currencyCode %}
+    <div class="container-fluid" data-testid="order-approval-page">
+        <div class="d-flex flex-wrap gap-2 justify-content-between align-items-start mb-3">
+            <h1 class="h3 mb-0">
+                {{ 'Approval request'|trans }} #{{ approval.id }}
+                <span class="badge text-bg-{{ badges[approval.status.value] }} align-middle" data-testid="order-approval-state">{{ status_label }}</span>
+            </h1>
+            <a href="{{ path('admin.order-approval.list') }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left" aria-hidden="true"></i> {{ 'Back to the list'|trans }}</a>
+        </div>
+
+        <div class="row g-3 mb-3">
+            <div class="col-lg-6">
+                <div class="card h-100" data-testid="order-approval-summary">
+                    <div class="card-header">{{ 'Request'|trans }}</div>
+                    <div class="card-body">
+                        <dl class="row mb-0 small">
+                            <dt class="col-sm-5 fw-normal text-muted">{{ 'Company'|trans }}</dt>
+                            <dd class="col-sm-7">{% if is_granted('VIEW', 'admin.company') %}<a href="{{ path('admin.company.view', { company_id: approval.companyId }) }}">{{ approval.companyName }}</a>{% else %}{{ approval.companyName }}{% endif %}</dd>
+                            <dt class="col-sm-5 fw-normal text-muted">{{ 'Buyer'|trans }}</dt>
+                            <dd class="col-sm-7">
+                                {% if approval.requesterId %}
+                                    {% if is_granted('VIEW', 'admin.customer') %}<a href="{{ path('admin.customer.update.view', { customer_id: approval.requesterId }) }}">{{ approval.requesterName }}</a>{% else %}{{ approval.requesterName }}{% endif %}
+                                    <br><span class="text-muted">{{ approval.requesterEmail }}</span>
+                                {% else %}-{% endif %}
+                            </dd>
+                            <dt class="col-sm-5 fw-normal text-muted">{{ 'Requested on'|trans }}</dt>
+                            <dd class="col-sm-7">{{ approval.createdAt|format_datetime('medium', 'short') }}</dd>
+                            <dt class="col-sm-5 fw-normal text-muted">{{ 'Expires on'|trans }}</dt>
+                            <dd class="col-sm-7" data-testid="order-approval-expires">{{ approval.expiresAt|format_datetime('medium', 'short') }}</dd>
+                            <dt class="col-sm-5 fw-normal text-muted">{{ 'Delivery module'|trans }}</dt>
+                            <dd class="col-sm-7">{{ approval.deliveryModuleCode ?? '-' }}</dd>
+                            <dt class="col-sm-5 fw-normal text-muted">{{ 'Payment module'|trans }}</dt>
+                            <dd class="col-sm-7">{{ approval.paymentModuleCode ?? '-' }}</dd>
+                            {% if approval.orderId %}
+                                <dt class="col-sm-5 fw-normal text-muted">{{ 'Order'|trans }}</dt>
+                                <dd class="col-sm-7"><a href="{{ path('admin.order.update.view', { order_id: approval.orderId }) }}" data-testid="order-approval-order">#{{ approval.orderId }}</a></dd>
+                            {% endif %}
+                        </dl>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-6">
+                <div class="card h-100" data-testid="order-approval-reasons">
+                    <div class="card-header">{{ 'Why it waits'|trans }}</div>
+                    <div class="card-body">
+                        {% if approval.triggers is empty %}
+                            <p class="text-muted mb-0">-</p>
+                        {% else %}
+                            <ul class="mb-0">
+                                {% for trigger in approval.triggers %}
+                                    <li>{{ trigger.message }}</li>
+                                {% endfor %}
+                            </ul>
+                        {% endif %}
+                        {% if approval.buyerComment %}
+                            <hr>
+                            <div class="small text-muted">{{ 'Comment of the buyer'|trans }}</div>
+                            <p class="mb-0" data-testid="order-approval-buyer-comment">{{ approval.buyerComment|nl2br }}</p>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card mb-3" data-testid="order-approval-lines">
+            <div class="card-header">{{ 'Frozen lines'|trans }}</div>
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>{{ 'Product'|trans }}</th>
+                            <th class="text-end">{{ 'Quantity'|trans }}</th>
+                            <th class="text-end">{{ 'Frozen unit price (excl. tax)'|trans }}</th>
+                            <th class="text-end">{{ 'Current unit price (excl. tax)'|trans }}</th>
+                            <th class="text-end">{{ 'Gap'|trans }}</th>
+                            <th class="text-end">{{ 'Frozen total (incl. tax)'|trans }}</th>
+                            <th>{{ 'Availability'|trans }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for line in approval.lines %}
+                            <tr data-testid="order-approval-line-{{ line.id }}">
+                                <td>{{ line.title }}{% if line.productRef %}<br><small class="text-muted">{{ line.productRef }}</small>{% endif %}</td>
+                                <td class="text-end">{{ line.quantity }}</td>
+                                <td class="text-end"><span dir="ltr">{{ line.frozenUnitPrice|format_currency(currency) }}</span></td>
+                                <td class="text-end"><span dir="ltr">{{ line.currentUnitPrice is not null ? line.currentUnitPrice|format_currency(currency) : '-' }}</span></td>
+                                <td class="text-end" data-testid="order-approval-line-gap-{{ line.id }}">
+                                    {% if line.hasPriceGap %}
+                                        <span class="badge text-bg-warning" dir="ltr">{{ line.priceGap|format_currency(currency) }}</span>
+                                    {% else %}-{% endif %}
+                                </td>
+                                <td class="text-end"><span dir="ltr">{{ line.frozenTaxedTotal|format_currency(currency) }}</span></td>
+                                <td data-testid="order-approval-line-availability-{{ line.id }}">
+                                    {% if line.available %}
+                                        <span class="badge text-bg-success">{{ 'Available'|trans }}</span>
+                                    {% elseif line.availability == 'deleted' %}
+                                        <span class="badge text-bg-danger">{{ 'Product deleted'|trans }}</span>
+                                    {% elseif line.availability == 'not_visible' %}
+                                        <span class="badge text-bg-danger">{{ 'Product hidden'|trans }}</span>
+                                    {% else %}
+                                        <span class="badge text-bg-danger">{{ 'Out of stock'|trans }}</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                    <tfoot>
+                        {% if approval.postage != '0.000000' and approval.postage != '0' %}
+                            <tr><th colspan="5" class="text-end fw-normal">{{ 'Postage'|trans }}</th><td class="text-end"><span dir="ltr">{{ approval.postage|format_currency(currency) }}</span></td><td></td></tr>
+                        {% endif %}
+                        <tr><th colspan="5" class="text-end">{{ 'Total'|trans }}</th><td class="text-end fw-semibold" data-testid="order-approval-total"><span dir="ltr">{{ total }}</span></td><td></td></tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+
+        <div class="row g-3 mb-3">
+            <div class="col-md-6">
+                {% include '@BackOfficeDefaultTwig/order-approval/_address.html.twig' with { title: 'Delivery address'|trans, address: approval.deliveryAddress, testid: 'order-approval-delivery-address', countries: countries } only %}
+            </div>
+            <div class="col-md-6">
+                {% include '@BackOfficeDefaultTwig/order-approval/_address.html.twig' with { title: 'Invoice address'|trans, address: approval.invoiceAddress, testid: 'order-approval-invoice-address', countries: countries } only %}
+            </div>
+        </div>
+
+        {% if approval.decidedAt %}
+            <div class="card mb-3" data-testid="order-approval-decision">
+                <div class="card-header">{{ 'Decision'|trans }}</div>
+                <div class="card-body small">
+                    <dl class="row mb-0">
+                        <dt class="col-sm-3 fw-normal text-muted">{{ 'Decided on'|trans }}</dt>
+                        <dd class="col-sm-9">{{ approval.decidedAt|format_datetime('medium', 'short') }}</dd>
+                        <dt class="col-sm-3 fw-normal text-muted">{{ 'Decided by'|trans }}</dt>
+                        <dd class="col-sm-9">
+                            {% if approval.decidedByAdminId %}{{ 'The shop, in place of an approver'|trans }}
+                            {% elseif approval.decidedByCustomerId %}{{ 'An approver of the company'|trans }}
+                            {% else %}{{ 'The system'|trans }}{% endif %}
+                        </dd>
+                        {% if approval.decisionReason %}
+                            <dt class="col-sm-3 fw-normal text-muted">{{ 'Reason'|trans }}</dt>
+                            <dd class="col-sm-9" data-testid="order-approval-reason">{{ approval.decisionReason|nl2br }}</dd>
+                        {% endif %}
+                    </dl>
+                </div>
+            </div>
+        {% endif %}
+
+        {% if can_act and (can_decide or can_extend or can_close) %}
+            <div class="card mb-3" data-testid="order-approval-actions">
+                <div class="card-header">{{ 'Act on this request'|trans }}</div>
+                <div class="card-body">
+                    {% if can_decide and approval.unavailableLines is not empty %}
+                        <div class="alert alert-warning" data-testid="order-approval-unavailable">
+                            {{ 'Some lines can no longer be ordered, the request cannot be accepted:'|trans }}
+                            {% for line in approval.unavailableLines %}{{ line.title }}{% if not loop.last %}, {% endif %}{% endfor %}
+                        </div>
+                    {% endif %}
+                    <div class="row g-3">
+                        {% if can_decide %}
+                            <div class="col-lg-6">
+                                <form method="post" action="{{ path('admin.order-approval.accept', { approval_id: approval.id }) }}" data-testid="order-approval-accept-form">
+                                    <input type="hidden" name="_token" value="{{ assignToken() }}">
+                                    <label class="form-label" for="approval-accept-comment">{{ 'Comment (optional)'|trans }}</label>
+                                    <textarea name="comment" id="approval-accept-comment" class="form-control mb-2" rows="2" maxlength="2000"></textarea>
+                                    <button type="submit" class="btn btn-success" data-testid="order-approval-accept"><i class="bi bi-check-lg" aria-hidden="true"></i> {{ 'Accept in place of an approver'|trans }}</button>
+                                </form>
+                            </div>
+                            <div class="col-lg-6">
+                                <form method="post" action="{{ path('admin.order-approval.reject', { approval_id: approval.id }) }}" data-testid="order-approval-reject-form">
+                                    <input type="hidden" name="_token" value="{{ assignToken() }}">
+                                    <label class="form-label" for="approval-reject-reason">{{ 'Reason of the refusal (shown to the buyer)'|trans }}</label>
+                                    <textarea name="reason" id="approval-reject-reason" class="form-control mb-2" rows="2" maxlength="2000" required></textarea>
+                                    <button type="submit" class="btn btn-outline-danger" data-testid="order-approval-reject"><i class="bi bi-x-lg" aria-hidden="true"></i> {{ 'Reject in place of an approver'|trans }}</button>
+                                </form>
+                            </div>
+                        {% endif %}
+                        {% if can_extend %}
+                            <div class="col-lg-6">
+                                <form method="post" action="{{ path('admin.order-approval.extend', { approval_id: approval.id }) }}" data-testid="order-approval-extend-form">
+                                    <input type="hidden" name="_token" value="{{ assignToken() }}">
+                                    <label class="form-label" for="approval-extend-days">{{ 'Extend the delay by (days)'|trans }}</label>
+                                    <div class="input-group">
+                                        <input type="number" name="days" id="approval-extend-days" class="form-control" value="7" min="1" max="{{ max_extension_days }}" required>
+                                        <button type="submit" class="btn btn-outline-primary" data-testid="order-approval-extend"><i class="bi bi-clock-history" aria-hidden="true"></i> {{ 'Extend'|trans }}</button>
+                                    </div>
+                                    <div class="form-text">{{ 'The approvers are reminded again before the new expiry.'|trans }}</div>
+                                </form>
+                            </div>
+                        {% endif %}
+                        {% if can_close %}
+                            <div class="col-lg-6">
+                                <form method="post" action="{{ path('admin.order-approval.close', { approval_id: approval.id }) }}" data-testid="order-approval-close-form">
+                                    <input type="hidden" name="_token" value="{{ assignToken() }}">
+                                    <label class="form-label" for="approval-close-reason">{{ 'Reason for closing (shown to the buyer)'|trans }}</label>
+                                    <textarea name="reason" id="approval-close-reason" class="form-control mb-2" rows="2" maxlength="2000" required></textarea>
+                                    <button type="submit" class="btn btn-outline-secondary" data-testid="order-approval-close"><i class="bi bi-slash-circle" aria-hidden="true"></i> {{ 'Close this request'|trans }}</button>
+                                    <div class="form-text">{{ 'For a request that no longer has a purpose. The buyer is told.'|trans }}</div>
+                                </form>
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        {% endif %}
+
+        <div class="card mb-3" data-testid="order-approval-history">
+            <div class="card-header">{{ 'History'|trans }}</div>
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>{{ 'Date'|trans }}</th>
+                            <th>{{ 'Event'|trans }}</th>
+                            <th>{{ 'By'|trans }}</th>
+                            <th>{{ 'Comment'|trans }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for event in approval.events %}
+                            <tr data-testid="order-approval-event-{{ event.action }}" data-actor-type="{{ event.actorType }}">
+                                <td>{{ event.createdAt|format_datetime('medium', 'short') }}</td>
+                                <td>{{ actions_labels[event.action]|default(event.action) }}</td>
+                                <td>
+                                    {% if event.actorType == 'admin' %}
+                                        <span class="badge text-bg-dark">{{ 'Shop'|trans }}</span> {{ event.actorName }}
+                                    {% elseif event.actorType == 'customer' %}
+                                        <span class="badge text-bg-light border">{{ 'Company'|trans }}</span> {{ event.actorName }}
+                                    {% else %}
+                                        <span class="badge text-bg-secondary">{{ 'System'|trans }}</span>
+                                    {% endif %}
+                                </td>
+                                <td>{{ event.comment }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+{% endblock %}

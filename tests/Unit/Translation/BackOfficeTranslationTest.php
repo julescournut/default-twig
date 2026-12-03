@@ -18,8 +18,10 @@ use BackOfficeDefaultTwigBundle\Controller\Company\CompanyBuyerController;
 use BackOfficeDefaultTwigBundle\Controller\Company\CompanyController;
 use BackOfficeDefaultTwigBundle\Controller\Company\CompanyRoleController;
 use BackOfficeDefaultTwigBundle\Controller\Configuration\CustomerGroupController;
+use BackOfficeDefaultTwigBundle\Controller\OrderApproval\OrderApprovalController;
 use BackOfficeDefaultTwigBundle\Service\Admin\AdminFailureMessage;
 use BackOfficeDefaultTwigBundle\Service\Company\CompanyWriteGate;
+use BackOfficeDefaultTwigBundle\Service\OrderApproval\OrderApprovalDecisionGate;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Finder\Finder;
@@ -46,25 +48,25 @@ final class BackOfficeTranslationTest extends TestCase
 
     /** The texts each catalogue lacks, as measured when it was last changed. */
     private const KNOWN_GAPS = [
-        'ar_SA' => 2267,
-        'cs_CZ' => 2120,
-        'de_DE' => 2107,
-        'el_GR' => 2267,
-        'es_ES' => 2049,
-        'fa_IR' => 2267,
-        'he_IL' => 2267,
-        'hu_HU' => 2267,
-        'id_ID' => 2267,
-        'it_IT' => 2049,
-        'nl_NL' => 2120,
-        'pl_PL' => 2267,
-        'pt_BR' => 2267,
-        'pt_PT' => 2267,
-        'ru_RU' => 2120,
-        'sk_SK' => 2267,
-        'tr_TR' => 2267,
-        'uk_UA' => 2267,
-        'zh_CN' => 2267,
+        'ar_SA' => 2317,
+        'cs_CZ' => 2170,
+        'de_DE' => 2157,
+        'el_GR' => 2317,
+        'es_ES' => 2099,
+        'fa_IR' => 2317,
+        'he_IL' => 2317,
+        'hu_HU' => 2317,
+        'id_ID' => 2317,
+        'it_IT' => 2099,
+        'nl_NL' => 2170,
+        'pl_PL' => 2317,
+        'pt_BR' => 2317,
+        'pt_PT' => 2317,
+        'ru_RU' => 2170,
+        'sk_SK' => 2317,
+        'tr_TR' => 2317,
+        'uk_UA' => 2317,
+        'zh_CN' => 2317,
     ];
 
     #[DataProvider('catalogues')]
@@ -189,6 +191,26 @@ final class BackOfficeTranslationTest extends TestCase
             'Role saved.',
             'Role deleted.',
             ...array_values(CompanyPermission::labels()),
+        ]));
+    }
+
+    /**
+     * The order approval screens: the names of the actions their controller passes to the gate,
+     * and the messages the gate shows once an action went through. French is complete; the other
+     * catalogues are counted by KNOWN_GAPS, as for every text.
+     */
+    public function testTheTextsOfTheOrderApprovalScreensNamedApartAreInFrench(): void
+    {
+        self::assertSame([], self::missingFrom('fr_FR', [
+            OrderApprovalDecisionGate::GENERIC_FAILURE,
+            OrderApprovalController::ACCEPT_LABEL,
+            OrderApprovalController::REJECT_LABEL,
+            OrderApprovalController::EXTEND_LABEL,
+            OrderApprovalController::CLOSE_LABEL,
+            'Approval request accepted.',
+            'Approval request rejected.',
+            'Approval request extended.',
+            'Approval request closed.',
         ]));
     }
 

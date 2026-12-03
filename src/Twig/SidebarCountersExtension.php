@@ -16,11 +16,12 @@ namespace BackOfficeDefaultTwigBundle\Twig;
 
 use BackOfficeDefaultTwigBundle\Repository\OrderRepository;
 use Symfony\Contracts\Service\ResetInterface;
+use Thelia\Domain\OrderApproval\Service\OrderApprovalReader;
 use Twig\Extension\AbstractExtension;
 use Twig\TwigFunction;
 
 /**
- * Exposes `sidebar_order_counts(locale)` so the back-office sidebar can
+ * Exposes `order_approval_pending_count()` for the Approvals entry, and `sidebar_order_counts(locale)` so the back-office sidebar can
  * render the small badges next to the Orders sub-menu, mirroring the Smarty
  * `{loop type="order-status"}` pattern. Custom statuses created by
  * integrators are picked up automatically.
@@ -30,8 +31,12 @@ final class SidebarCountersExtension extends AbstractExtension implements ResetI
     /** @var array{locale: string, data: array{total: int, statuses: list<array{id: int, code: string, title: string, color: string, count: int}>}}|null */
     private ?array $cached = null;
 
-    public function __construct(private readonly OrderRepository $orderRepository)
-    {
+    private ?int $pendingApprovals = null;
+
+    public function __construct(
+        private readonly OrderRepository $orderRepository,
+        private readonly OrderApprovalReader $approvals,
+    ) {
     }
 
     /**
@@ -41,13 +46,23 @@ final class SidebarCountersExtension extends AbstractExtension implements ResetI
     public function reset(): void
     {
         $this->cached = null;
+        $this->pendingApprovals = null;
     }
 
     public function getFunctions(): array
     {
         return [
             new TwigFunction('sidebar_order_counts', $this->orderCounts(...)),
+            new TwigFunction('order_approval_pending_count', $this->pendingApprovals(...)),
         ];
+    }
+
+    /**
+     * The approval requests waiting for a decision now, for the Approvals entry of the Orders menu.
+     */
+    public function pendingApprovals(): int
+    {
+        return $this->pendingApprovals ??= $this->approvals->pendingCount();
     }
 
     /**

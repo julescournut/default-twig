@@ -1,0 +1,26 @@
+{#
+    A frozen address of a request.
+      title    heading of the card
+      address  the copy of the cart address, or null
+      testid   data-testid of the card
+      countries  the title of each country, by id
+#}
+<div class="card h-100" data-testid="{{ testid }}">
+    <div class="card-header">{{ title }}</div>
+    <div class="card-body small">
+        {% if address %}
+            <address class="mb-0">
+                {% if address.company|default('') is not empty %}<strong>{{ address.company }}</strong><br>{% endif %}
+                {{ address.firstname|default('') }} {{ address.lastname|default('') }}<br>
+                {{ address.address1|default('') }}<br>
+                {% if address.address2|default('') is not empty %}{{ address.address2 }}<br>{% endif %}
+                {% if address.address3|default('') is not empty %}{{ address.address3 }}<br>{% endif %}
+                {{ address.zipcode|default('') }} {{ address.city|default('') }}<br>
+                {{ countries[address.country_id|default(0)]|default('') }}
+                {% if address.phone|default('') is not empty %}<br>{{ address.phone }}{% endif %}
+            </address>
+        {% else %}
+            <span class="text-muted">-</span>
+        {% endif %}
+    </div>
+</div>
