@@ -15,6 +15,7 @@ declare(strict_types=1);
 namespace BackOfficeDefaultTwigBundle\Service\Reporting;
 
 use BackOfficeDefaultTwigBundle\Repository\DataTransferRepository;
+use BackOfficeDefaultTwigBundle\Service\Admin\ExportAccess;
 use Thelia\Model\Admin;
 use Thelia\Model\AdminQuery;
 use Thelia\Model\ExportQuery;
@@ -23,20 +24,25 @@ use Thelia\Model\LangQuery;
 /**
  * What the form of a scheduled report offers: the exports that can run, whether each is
  * bounded by a date range, the shop languages and the administrators who can be written to.
+ *
+ * An export of a resource the administrator does not hold is not offered, as on the export
+ * screens: the form refuses it as any choice it does not list.
  */
 final readonly class ScheduledReportChoices
 {
-    public function __construct(private DataTransferRepository $transfers)
-    {
+    public function __construct(
+        private DataTransferRepository $transfers,
+        private ExportAccess $exportAccess,
+    ) {
     }
 
     /**
-     * @return array<string, array<string, string>> export ref by title, grouped by category title
+     * @return array<string, array<string, string>> export ref by title, grouped by category title, for the exports the administrator may run
      */
     public function exports(string $locale): array
     {
         $groups = [];
-        foreach ($this->transfers->findExportCatalogue($locale) as $category) {
+        foreach ($this->transfers->findExportCatalogue($locale, $this->exportAccess->mayRun(...)) as $category) {
             foreach ($category['exports'] as $export) {
                 if ($export['handler_available']) {
                     $groups[$category['title']][$export['title']] = $export['ref'];

@@ -28,6 +28,8 @@ use Thelia\Model\Export;
 use Thelia\Model\ExportCategoryQuery;
 use Thelia\Model\ExportQuery;
 use Thelia\Model\LangQuery;
+use Thelia\Model\ReportMailing;
+use Thelia\Model\ReportMailingQuery;
 use Thelia\Test\FixtureFactory;
 use Thelia\Test\WebIntegrationTestCase;
 use Thelia\Tests\Support\BackOffice\AdminSessionInjector;
@@ -35,7 +37,7 @@ use Thelia\Tests\Support\BackOffice\AdminSessionInjector;
 /**
  * The export of the due payments lists what customers owe: it is listed, opened and launched only by
  * an administrator who holds the credit resource as well as the right on the exports, and its launch
- * is entered in the admin log.
+ * is entered in the admin log. The scheduled reports run an export too: the same holds for them.
  */
 final class DuePaymentsExportAccessTest extends WebIntegrationTestCase
 {
@@ -116,6 +118,53 @@ final class DuePaymentsExportAccessTest extends WebIntegrationTestCase
         $log = AdminLogQuery::create()->filterByResource(AdminResources::CUSTOMER_CREDIT)->filterByMessage('Export %launched%', Criteria::LIKE)->findOne();
         self::assertNotNull($log, 'The launch is in the admin log.');
         self::assertSame($admin->getLogin(), $log->getAdminLogin());
+    }
+
+    public function testAnAdministratorWithoutTheCreditResourceCannotScheduleTheExport(): void
+    {
+        $this->loginAs($this->factory->restrictedAdmin([AdminResources::EXPORT => [AccessManager::VIEW, AccessManager::CREATE]]));
+
+        $form = $this->client->request('GET', '/admin/scheduled-reports/new');
+        self::assertSame(200, $this->client->getResponse()->getStatusCode());
+        self::assertStringNotContainsString('value="'.$this->export->getRef().'"', $form->html(), 'The export is not offered.');
+        self::assertStringContainsString('value="'.$this->otherExport()->getRef().'"', $form->html(), 'The other exports are.');
+
+        $this->client->request('POST', '/admin/scheduled-reports/create', ['thelia_scheduled_report' => [
+            '_token' => (string) $form->filter('input[name="thelia_scheduled_report[_token]"]')->attr('value'),
+            'title' => 'Due payments for an outsider',
+            'export_ref' => (string) $this->export->getRef(),
+            'period' => 'yesterday',
+            'frequency' => 'daily',
+            'day_of_week' => '1',
+            'day_of_month' => '1',
+            'send_hour' => '7',
+            'locale' => 'en_US',
+            'other_recipients' => 'outsider@example.com',
+            'confirm_external' => '1',
+            'enabled' => '1',
+        ]]);
+
+        self::assertNull(ReportMailingQuery::create()->findOneByTitle('Due payments for an outsider'), 'The report is not saved.');
+    }
+
+    public function testAnAdministratorWithoutTheCreditResourceCannotOpenOrSendAReportOfTheExport(): void
+    {
+        $this->loginAs($this->factory->restrictedAdmin([AdminResources::EXPORT => [AccessManager::VIEW, AccessManager::UPDATE]]));
+        $report = (new ReportMailing())
+            ->setTitle('Due payments')
+            ->setExportRef((string) $this->export->getRef())
+            ->setPeriod('yesterday')
+            ->setFrequency('daily')
+            ->setSendHour(7)
+            ->setLocale('en_US')
+            ->setRecipients('accounting@example.com')
+            ->setEnabled(0);
+        $report->save($this->getPropelConnection());
+
+        $this->client->request('GET', '/admin/scheduled-reports/'.$report->getId());
+        self::assertSame(403, $this->client->getResponse()->getStatusCode());
+        $this->client->request('POST', '/admin/scheduled-reports/'.$report->getId(), ['thelia_scheduled_report' => ['title' => 'Changed']]);
+        self::assertSame(403, $this->client->getResponse()->getStatusCode());
     }
 
     private function loginAs(Admin $admin): void
