@@ -14,12 +14,15 @@ declare(strict_types=1);
 
 namespace BackOfficeDefaultTwigBundle\Tests\Http;
 
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 use Thelia\Core\Security\AccessManager;
 use Thelia\Core\Security\Resource\AdminResources;
 use Thelia\Domain\Company\CompanyFacade;
 use Thelia\Domain\Company\DTO\CompanyData;
 use Thelia\Model\ConfigQuery;
+use Thelia\Model\ExportQuery;
+use Thelia\Model\LangQuery;
 use Thelia\Model\Customer;
 use Thelia\Model\Order;
 use Thelia\Model\OrderSettlement;
@@ -130,6 +133,86 @@ final class DuePaymentsBackOfficeTest extends WebIntegrationTestCase
         self::assertCount(1, $crawler->filter('[data-testid="due-payments-company-pick-'.$company->getId().'"]'));
         $crawler = $this->client->request('GET', self::URL.'?customer_search=Qu');
         self::assertCount(0, $crawler->filter('[data-testid="due-payments-customer-results"]'), 'A term that is too short finds nothing.');
+    }
+
+    public function testTheExportOfTheScreenListsTheOrdersTheScreenLists(): void
+    {
+        $first = $this->customer('Alba', 'Quillfeather');
+        $second = $this->customer('Boris', 'Quillfeather');
+        $company = $this->getService(CompanyFacade::class)->create(new CompanyData(name: 'Quillfeather Trading'));
+        $a = $this->order($first, '10.10', '-100 days');
+        $b = $this->order($second, '20.20', '-40 days');
+        $b->setCompanyId($company->getId())->save($this->getPropelConnection());
+        $c = $this->order($second, '30.30', '-3 days');
+        $this->settle($c, '0.30');
+        $figures = [$a->getId() => ['10.10', '10.10'], $b->getId() => ['20.20', '20.20'], $c->getId() => ['30.30', '30.00']];
+
+        foreach ([
+            'customer' => ['?customer_id='.$second->getId(), [$b, $c]],
+            'company' => ['?company_id='.$company->getId(), [$b]],
+            'customer and bracket' => ['?customer_id='.$second->getId().'&bracket=31_60', [$b]],
+            'bracket' => ['?bracket=over_90', [$a]],
+            'a bracket that matches nothing' => ['?customer_id='.$first->getId().'&bracket=not_due', []],
+        ] as $case => [$query, $expected]) {
+            $screen = $this->client->request('GET', self::URL.$query);
+            $onScreen = $screen->filter('tr[data-testid^="due-payment-"]')->each(static fn ($row): string => (string) $row->attr('data-testid'));
+            self::assertEqualsCanonicalizing(array_map(static fn (Order $order): string => 'due-payment-'.$order->getId(), $expected), $onScreen, $case.': the screen.');
+
+            $exported = $this->exportedFrom($screen->filter('[data-testid="due-payments-export"]')->link()->getUri());
+
+            self::assertEqualsCanonicalizing(array_map(static fn (Order $order): string => $order->getRef(), $expected), array_column($exported, 'order_ref'), $case.': the export lists the orders of the screen.');
+            foreach ($exported as $line) {
+                $order = array_values(array_filter($expected, static fn (Order $candidate): bool => $candidate->getRef() === $line['order_ref']))[0];
+                self::assertSame($order->getDueDate('Y-m-d'), $line['due_date'], $case.': the due date.');
+                self::assertSame($figures[$order->getId()], [$line['total'], $line['balance']], $case.': the total and the balance.');
+            }
+        }
+
+        $unfiltered = $this->exportedFrom($this->client->request('GET', self::URL)->filter('[data-testid="due-payments-export"]')->link()->getUri());
+        self::assertGreaterThanOrEqual(3, \count($unfiltered), 'Opened without a filter, the export keeps listing every order still due.');
+        self::assertEqualsCanonicalizing([$a->getRef(), $b->getRef(), $c->getRef()], array_values(array_intersect(array_column($unfiltered, 'order_ref'), [$a->getRef(), $b->getRef(), $c->getRef()])));
+    }
+
+    public function testAnExportOtherThanTheDuePaymentsCarriesNoFilter(): void
+    {
+        $orders = ExportQuery::create()->findOneByRef('thelia.export.orders') ?? self::fail('The orders export is missing.');
+
+        $crawler = $this->client->request('GET', '/admin/export/'.$orders->getId().'?filters[customer_id]=1');
+
+        self::assertSame(200, $this->client->getResponse()->getStatusCode());
+        self::assertCount(0, $crawler->filter('[data-testid="export-filters"]'));
+        self::assertCount(0, $crawler->filter('input[name^="filters"]'));
+    }
+
+    /**
+     * Opens the export from the link of the screen, launches it as the form posts it, and reads the file served.
+     *
+     * @return list<array<string, string>>
+     */
+    private function exportedFrom(string $link): array
+    {
+        $form = $this->client->request('GET', $link);
+        self::assertSame(200, $this->client->getResponse()->getStatusCode());
+        self::assertSame(1, preg_match('/name="_token" value="([^"]+)"/', (string) $form->html(), $matches));
+        $fields = ['_token' => $matches[1], 'serializer' => 'thelia.csv', 'language' => (string) LangQuery::create()->findOneByByDefault(1)->getId()];
+        foreach ($form->filter('input[name^="filters["]') as $input) {
+            parse_str($input->getAttribute('name').'='.$input->getAttribute('value'), $filter);
+            $fields = array_merge_recursive($fields, $filter);
+        }
+
+        $this->client->request('POST', $form->filter('form[data-testid="export-form"]')->attr('action'), $fields);
+        $response = $this->client->getResponse();
+        self::assertInstanceOf(BinaryFileResponse::class, $response, 'The file is served: '.$response->getStatusCode());
+
+        $handle = fopen($response->getFile()->getPathname(), 'r');
+        $headers = fgetcsv($handle, null, ',', '"', '');
+        $lines = [];
+        while (false !== ($row = fgetcsv($handle, null, ',', '"', ''))) {
+            $lines[] = array_combine($headers, $row);
+        }
+        fclose($handle);
+
+        return $lines;
     }
 
     public function testTheListIsPaginatedAndTheSumCoversEveryPage(): void
