@@ -248,6 +248,8 @@ final class OrderApprovalBackOfficeTest extends WebIntegrationTestCase
         $this->client->request('POST', self::LIST_URL.'/'.$extended->getId().'/extend', ['_token' => $token, 'days' => '10']);
         self::assertGreaterThan(new \DateTimeImmutable('+16 days'), $this->fresh($extended)->getExpiresAt(), 'The delay runs from the current expiry.');
         self::assertCount(1, OrderApprovalRequestEventQuery::create()->filterByOrderApprovalRequestId($extended->getId())->filterByAction('extended')->find());
+        $history = $this->client->request('GET', self::LIST_URL.'/'.$extended->getId())->filter('[data-testid="order-approval-event-extended"]')->text();
+        self::assertStringNotContainsString($this->fresh($extended)->getExpiresAt()->format(\DATE_ATOM), $history, 'The new expiry is shown as a date, not as the stored ISO string.');
 
         $this->client->request('POST', self::LIST_URL.'/'.$closed->getId().'/close', ['_token' => $token, 'reason' => '']);
         self::assertSame(OrderApprovalStatus::Pending->value, $this->fresh($closed)->getStatus(), 'Closing a request needs a reason.');
