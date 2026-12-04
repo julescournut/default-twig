@@ -35,6 +35,11 @@ jobs:
         # all of them are parsed at runtime or by the suite.
         run: git ls-files -z '*.php' | xargs -0 -n1 -P4 php -l
 
+      - name: Check that every translation keeps the variables of its reference
+        # A variable translated or misspelt in one locale is printed as is: the
+        # page goes out without the value it should carry.
+        run: php .github/scripts/check-translation-variables.php
+
   phpstan:
     name: PHPStan level 5 (PHP 8.3)
     runs-on: ubuntu-latest

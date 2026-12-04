@@ -53,7 +53,7 @@ final class ConversionReportProviderTest extends IntegrationTestCase
         // the /admin requests only; a service test has no such request.
         Translator::getInstance()->addResource(
             'php',
-            \dirname(__DIR__, 3).'/translations/messages.fr_FR.php',
+            \dirname(__DIR__, 3).'/translations/backoffice.fr_FR.php',
             self::LOCALE,
             'core',
         );

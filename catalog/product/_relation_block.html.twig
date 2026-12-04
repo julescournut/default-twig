@@ -7,7 +7,9 @@
             <form method="post" action="{{ relation.add_url }}" class="mb-3" data-testid="{{ relation.id_prefix }}-form"
                   data-controller="bo-relation-picker"
                   data-bo-relation-picker-url-value="{{ relation.available_url }}"
-                  data-bo-relation-picker-empty-label-value="{{ 'No matching product.'|trans }}">
+                  data-bo-relation-picker-empty-label-value="{{ 'No matching product.'|trans }}"
+                  data-bo-relation-picker-online-label-value="{{ 'Online'|trans }}"
+                  data-bo-relation-picker-offline-label-value="{{ 'Offline'|trans }}">
                 <input type="hidden" name="product_id" value="{{ product.id }}">
                 <input type="hidden" name="type_code" value="{{ relation.type_code }}">
                 <input type="hidden" name="current_tab" value="related">
@@ -48,7 +50,9 @@
                 {% set relation_rows = relation_rows|merge([{
                     'id': row.id,
                     'associated_product_id': row.associated_product_id,
-                    'title': row.title,
+                    'title_html': row.title|e ~ ' ' ~ (row.visible
+                        ? '<i class="bi bi-check-circle-fill text-success" aria-hidden="true"></i><span class="visually-hidden" data-testid="relation-status">' ~ 'Online'|trans|e ~ '</span>'
+                        : '<i class="bi bi-x-circle text-muted" aria-hidden="true"></i><span class="visually-hidden" data-testid="relation-status">' ~ 'Offline'|trans|e ~ '</span>'),
                     'position': row.position,
                     '_actions': [
                         row_action('delete', 'Remove'|trans, null, '#' ~ relation.id_prefix ~ '-delete', 'UPDATE', 'admin.product', { 'associated-product-id': row.associated_product_id }),
@@ -60,7 +64,7 @@
                 id: relation.id_prefix,
                 columns: [
                     column('associated_product_id', 'ID'|trans, hideBelow: 'md'),
-                    column('title', 'Related product'|trans),
+                    column_html('title_html', 'Related product'|trans),
                     column('position', 'Position'|trans, 'center', hideBelow: 'lg'),
                     column_actions(),
                 ],

@@ -172,7 +172,7 @@ final readonly class ProductRelationsContext
      * block on its own would multiply both the relation query and the N+1 the previous
      * accessory-only read already had.
      *
-     * @return list<array{type_code: string, title: string, description: string|null, reciprocal: bool, id_prefix: string, add_url: string, delete_url: string, available_url: string, position_url: string, header_hook: string, row_hook: string, rows: list<array{id: int, associated_product_id: int, title: string, position: int}>}>
+     * @return list<array{type_code: string, title: string, description: string|null, reciprocal: bool, id_prefix: string, add_url: string, delete_url: string, available_url: string, position_url: string, header_hook: string, row_hook: string, rows: list<array{id: int, associated_product_id: int, title: string, visible: bool, position: int}>}>
      */
     private function relationBlocks(Product $product, string $locale, string $uiLocale): array
     {
@@ -191,21 +191,22 @@ final readonly class ProductRelationsContext
             ->orderByPosition()
             ->find();
 
-        $associatedTitles = $this->associatedProductTitles($relations, $locale);
+        $associatedProducts = $this->associatedProducts($relations, $locale);
 
         $rowsByType = [];
         foreach ($relations as $relation) {
             \assert($relation instanceof Accessory);
             $associatedProductId = (int) $relation->getAccessory();
 
-            if (!isset($associatedTitles[$associatedProductId])) {
+            if (!isset($associatedProducts[$associatedProductId])) {
                 continue;
             }
 
             $rowsByType[(int) $relation->getTypeId()][] = [
                 'id' => (int) $relation->getId(),
                 'associated_product_id' => $associatedProductId,
-                'title' => $associatedTitles[$associatedProductId],
+                'title' => $associatedProducts[$associatedProductId]['title'],
+                'visible' => $associatedProducts[$associatedProductId]['visible'],
                 'position' => (int) $relation->getPosition(),
             ];
         }
@@ -247,9 +248,9 @@ final readonly class ProductRelationsContext
     /**
      * @param iterable<mixed> $relations
      *
-     * @return array<int, string>
+     * @return array<int, array{title: string, visible: bool}>
      */
-    private function associatedProductTitles(iterable $relations, string $locale): array
+    private function associatedProducts(iterable $relations, string $locale): array
     {
         $ids = [];
         foreach ($relations as $relation) {
@@ -263,7 +264,7 @@ final readonly class ProductRelationsContext
             return [];
         }
 
-        $titles = [];
+        $associatedProducts = [];
         $products = ProductQuery::create()
             ->filterById($ids, Criteria::IN)
             ->find();
@@ -271,10 +272,13 @@ final readonly class ProductRelationsContext
         foreach ($products as $associated) {
             \assert($associated instanceof Product);
             $associated->setLocale($locale);
-            $titles[(int) $associated->getId()] = (string) $associated->getTitle();
+            $associatedProducts[(int) $associated->getId()] = [
+                'title' => (string) $associated->getTitle(),
+                'visible' => (bool) $associated->getVisible(),
+            ];
         }
 
-        return $titles;
+        return $associatedProducts;
     }
 
     /**

@@ -25,6 +25,7 @@ use Thelia\Model\AdminLogQuery;
 use Thelia\Model\ConfigQuery;
 use Thelia\Model\Currency;
 use Thelia\Model\CurrencyQuery;
+use Thelia\Model\Map\SaleUnitProductSaleElementsTableMap;
 use Thelia\Model\Product;
 use Thelia\Model\ProductPriceQuery;
 use Thelia\Model\ProductSaleElements;
@@ -77,6 +78,7 @@ final class SaleUnitBackOfficeTest extends WebIntegrationTestCase
             $this->getService(EventDispatcherInterface::class)->removeSubscriber($this->injector);
             $this->injector->clear();
         }
+        ConfigQuery::resetCache();
 
         parent::tearDown();
     }
@@ -198,8 +200,11 @@ final class SaleUnitBackOfficeTest extends WebIntegrationTestCase
 
         $crawler = $this->client->request('GET', '/admin/products/combinations/tab?product_id='.$product->getId());
         self::assertCount(1, $crawler->filter('[data-testid="sale-unit-values-section"]'));
+        self::assertStringEndsWith('#other-prices', (string) $crawler->filter('[data-testid="sale-unit-values-switcher"] option')->first()->attr('value'), 'Another sale unit brings the page back to the card.');
         self::assertSame('25', $crawler->filter('[data-testid="sale-unit-values-price-'.$pse->getId().'"]')->attr('placeholder'), 'The national price stands in for an empty field.');
         self::assertSame('', (string) $crawler->filter('[data-testid="sale-unit-values-price-'.$pse->getId().'"]')->attr('value'));
+        self::assertStringContainsString('25', $crawler->filter('[data-testid="sale-unit-values-catalog-price-'.$pse->getId().'"]')->text(), 'The catalog value faces the field.');
+        self::assertSame('7', $crawler->filter('[data-testid="sale-unit-values-catalog-quantity-'.$pse->getId().'"]')->text());
 
         $this->saveValues($product, $saleUnit, $currency, $pse, price: '19,5', promoPrice: '', quantity: '3');
 
@@ -231,9 +236,14 @@ final class SaleUnitBackOfficeTest extends WebIntegrationTestCase
         $this->saveValues($product, $saleUnit, $currency, $pse, price: '19.5', promoPrice: '', quantity: '');
 
         $crawler = $this->client->request('GET', '/admin/products/combinations/tab?product_id='.$product->getId());
+        self::assertSame(' ', $crawler->filter('[data-testid="sale-unit-values-promo_price-'.$pse->getId().'"]')->attr('placeholder'), 'Off sale, the promo price of the unit applies to nothing: no value in its place.');
+
+        $pse->setPromo(1)->save($this->getPropelConnection());
+        $crawler = $this->client->request('GET', '/admin/products/combinations/tab?product_id='.$product->getId());
         $promoField = $crawler->filter('[data-testid="sale-unit-values-promo_price-'.$pse->getId().'"]');
         self::assertSame('', (string) $promoField->attr('value'), 'A promo price equal to the price is shown empty.');
         self::assertSame('19.5', $promoField->attr('placeholder'));
+        self::assertSame('Same as the price', $promoField->attr('title'));
 
         // The merchant only changes the price and sends the promo field as the screen showed it.
         $this->saveValues($product, $saleUnit, $currency, $pse, price: '22', promoPrice: (string) $promoField->attr('value'), quantity: '');
@@ -246,6 +256,7 @@ final class SaleUnitBackOfficeTest extends WebIntegrationTestCase
     {
         $saleUnit = $this->saleUnit('north');
         [$product, $pse] = $this->productWithACombination();
+        $pse->setPromo(1)->save($this->getPropelConnection());
         $default = $this->defaultCurrency();
         $other = $this->factory->currency(['code' => 'XTS', 'symbol' => 'X', 'rate' => (float) $default->getRate() * 2]);
 
@@ -255,7 +266,7 @@ final class SaleUnitBackOfficeTest extends WebIntegrationTestCase
         $price = $crawler->filter('[data-testid="sale-unit-values-price-'.$pse->getId().'"]');
         self::assertSame('', (string) $price->attr('value'));
         self::assertSame('20', $price->attr('placeholder'), 'The unit price of the default currency, converted, applies.');
-        self::assertStringContainsString('Converted from '.$default->getCode(), $crawler->filter('[data-testid="sale-unit-values-price-source-'.$pse->getId().'"]')->text());
+        self::assertSame('Converted from '.$default->getCode(), $price->attr('title'));
         self::assertSame('16', $crawler->filter('[data-testid="sale-unit-values-promo_price-'.$pse->getId().'"]')->attr('placeholder'));
     }
 
@@ -277,6 +288,7 @@ final class SaleUnitBackOfficeTest extends WebIntegrationTestCase
         $this->injector->setAdmin($this->restrictedAdmin([AdminResources::PRODUCT => [AccessManager::VIEW, AccessManager::UPDATE], AdminResources::SALE_UNIT => [AccessManager::VIEW, AccessManager::UPDATE]]));
         $crawler = $this->client->request('GET', '/admin/products/combinations/tab?product_id='.$product->getId());
         self::assertCount(1, $crawler->filter('[data-testid="sale-unit-values-submit"]'));
+        self::assertSame('reset', $crawler->filter('[data-testid="sale-unit-values-discard"]')->attr('type'), 'The changes can be cancelled.');
     }
 
     public function testAnUnknownCurrencyIsRefusedWithoutAnError(): void
@@ -365,6 +377,52 @@ final class SaleUnitBackOfficeTest extends WebIntegrationTestCase
         self::assertStringContainsString('a promo price needs a price', $crawler->filter('.alert-warning')->text(''));
     }
 
+    /**
+     * The stock of a unit runs low on its own threshold, else on the one of the combination, else
+     * on the one of the shop: the field shows the one that applies in its place.
+     */
+    public function testTheThresholdOfTheStockOfAUnitIsSavedAndShowsTheOneItReplaces(): void
+    {
+        ConfigQuery::write('low_stock_threshold', '9');
+        $saleUnit = $this->saleUnit('north');
+        [$product, $pse] = $this->productWithACombination();
+        $currency = $this->defaultCurrency();
+        $field = '[data-testid="sale-unit-values-low_stock_threshold-'.$pse->getId().'"]';
+
+        $crawler = $this->client->request('GET', '/admin/products/combinations/tab?product_id='.$product->getId());
+        self::assertSame('9', $crawler->filter($field)->attr('placeholder'), 'No threshold anywhere: the one of the shop.');
+        self::assertSame('Threshold of the shop', $crawler->filter($field)->attr('title'));
+
+        $pse->setLowStockThreshold(4.0)->save();
+        $crawler = $this->client->request('GET', '/admin/products/combinations/tab?product_id='.$product->getId());
+        self::assertSame('4', $crawler->filter($field)->attr('placeholder'), 'The threshold of the combination stands in for the one of the unit.');
+        self::assertSame('Threshold of the combination', $crawler->filter($field)->attr('title'));
+
+        $this->saveValues($product, $saleUnit, $currency, $pse, price: '', promoPrice: '', quantity: '12', lowStockThreshold: '2,5');
+
+        $stock = SaleUnitProductSaleElementsQuery::create()->filterBySaleUnitId($saleUnit->getId())->findOneByProductSaleElementsId($pse->getId());
+        self::assertSame(2.5, $stock?->getLowStockThreshold());
+        $crawler = $this->client->request('GET', '/admin/products/combinations/tab?product_id='.$product->getId());
+        self::assertSame('2.5', $crawler->filter($field)->attr('value'));
+
+        $this->saveValues($product, $saleUnit, $currency, $pse, price: '', promoPrice: '', quantity: '12', lowStockThreshold: '');
+
+        SaleUnitProductSaleElementsTableMap::clearInstancePool();
+        self::assertNull(SaleUnitProductSaleElementsQuery::create()->filterBySaleUnitId($saleUnit->getId())->findOneByProductSaleElementsId($pse->getId())?->getLowStockThreshold(), 'An emptied threshold gives the stock back to the one it replaced.');
+    }
+
+    public function testAThresholdWithoutAStockIsRefused(): void
+    {
+        $saleUnit = $this->saleUnit('north');
+        [$product, $pse] = $this->productWithACombination();
+
+        $this->saveValues($product, $saleUnit, $this->defaultCurrency(), $pse, price: '', promoPrice: '', quantity: '', lowStockThreshold: '3');
+
+        self::assertSame(0, SaleUnitProductSaleElementsQuery::create()->filterBySaleUnitId($saleUnit->getId())->count());
+        $crawler = $this->client->followRedirect();
+        self::assertStringContainsString('a low stock threshold needs a stock', $crawler->filter('.alert-warning')->text(''));
+    }
+
     public function testTheOrderListFiltersOnASaleUnitAndTheSheetNamesIt(): void
     {
         $north = $this->saleUnit('north');
@@ -418,8 +476,10 @@ final class SaleUnitBackOfficeTest extends WebIntegrationTestCase
         return $saleUnit;
     }
 
-    private function saveValues(Product $product, SaleUnit $saleUnit, Currency $currency, ProductSaleElements $pse, string $price, string $promoPrice, string $quantity): void
+    private function saveValues(Product $product, SaleUnit $saleUnit, Currency $currency, ProductSaleElements $pse, string $price, string $promoPrice, string $quantity, ?string $lowStockThreshold = null): void
     {
+        $threshold = null === $lowStockThreshold ? [] : ['low_stock_threshold' => [$pse->getId() => $lowStockThreshold]];
+
         $this->client->request('POST', '/admin/product/sale-unit-values/save', [
             '_token' => $this->sessionToken(),
             'product_id' => $product->getId(),
@@ -428,6 +488,7 @@ final class SaleUnitBackOfficeTest extends WebIntegrationTestCase
             'price' => [$pse->getId() => $price],
             'promo_price' => [$pse->getId() => $promoPrice],
             'quantity' => [$pse->getId() => $quantity],
+            ...$threshold,
         ]);
 
         self::assertTrue($this->client->getResponse()->isRedirection());

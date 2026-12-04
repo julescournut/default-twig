@@ -17,6 +17,8 @@ export default class extends Controller {
     static values = {
         url: String,
         emptyLabel: String,
+        onlineLabel: String,
+        offlineLabel: String,
     };
 
     connect() {
@@ -161,6 +163,9 @@ export default class extends Controller {
         option.dataset.selectable = 'true';
         option.setAttribute('role', 'option');
         option.textContent = this.label(item);
+        if (typeof item.visible === 'boolean') {
+            option.append(this.buildStatus(item.visible));
+        }
         // mousedown rather than click: the input loses focus first on a click, and
         // the blur handler would have closed the menu before the choice landed.
         option.addEventListener('mousedown', (event) => {
@@ -169,6 +174,21 @@ export default class extends Controller {
         });
 
         return option;
+    }
+
+    // The online status of a product, with the marker of the back-office lists. Only
+    // the product search sends it: a content or a company option shows none.
+    buildStatus(visible) {
+        const status = document.createElement('span');
+        const icon = document.createElement('i');
+        icon.className = visible ? 'bi bi-check-circle-fill text-success' : 'bi bi-x-circle text-muted';
+        icon.setAttribute('aria-hidden', 'true');
+        const text = document.createElement('span');
+        text.className = 'visually-hidden';
+        text.textContent = visible ? this.onlineLabelValue : this.offlineLabelValue;
+        status.append(icon, text);
+
+        return status;
     }
 
     label(item) {

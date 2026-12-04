@@ -14,6 +14,7 @@ declare(strict_types=1);
 
 namespace BackOfficeDefaultTwigBundle\Tests\Http;
 
+use BackOfficeDefaultTwigBundle\Tests\Support\CombinationGridFields;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 use Thelia\Domain\Catalog\Stock\OutOfStockPolicy;
@@ -40,7 +41,6 @@ use Thelia\Tests\Support\BackOffice\AdminSessionInjector;
 final class ProductCombinationStockSettingsTest extends WebIntegrationTestCase
 {
     private const COMBINATIONS_URL = '/admin/product/combinations/update';
-    private const DEFAULT_PRICE_URL = '/admin/product/default-price/update';
 
     private AdminSessionInjector $injector;
 
@@ -94,6 +94,79 @@ final class ProductCombinationStockSettingsTest extends WebIntegrationTestCase
         self::assertSame(10.0, $fresh->getPreorderLimit());
         self::assertSame('2031-03-15', $fresh->getRestockDate('Y-m-d'));
         self::assertSame(3.5, $fresh->getLowStockThreshold());
+    }
+
+    public function testACopyOfTheStockSectionThatStillNamesItsFieldsByPlaceIsReadByPlace(): void
+    {
+        $this->loginFullAdmin();
+        [$product, $first] = $this->productWithACombination();
+        $second = $this->factory->productSaleElement($product, ['quantity' => 7]);
+        $this->factory->productPrice($second, $this->defaultCurrency());
+
+        $payload = [
+            '_token' => $this->tokenOf($product, 'combinations-form'),
+            'product_id' => $product->getId(),
+            'tax_rule' => $product->getTaxRuleId(),
+            'default_pse' => $first->getId(),
+        ] + CombinationGridFields::of([
+            [$first, ['reference' => (string) $first->getRef(), 'quantity' => 7, 'price' => '25']],
+            [$second, ['reference' => (string) $second->getRef(), 'quantity' => 7, 'price' => '25']],
+        ]);
+        // A project copy of _combination_stock_fields from 1.4.0, made before the fields were named by id.
+        $payload['out_of_stock_policy'] = ['1', '2'];
+        $payload['preorder_limit'] = ['', '10'];
+        $payload['restock_date'] = ['2031-01-10', '2031-03-15'];
+        $payload['low_stock_threshold'] = ['1', '3.5'];
+        $this->client->request('POST', self::COMBINATIONS_URL, $payload);
+
+        self::assertSame(302, $this->client->getResponse()->getStatusCode());
+        $freshFirst = $this->freshSaleElement($first);
+        self::assertSame(OutOfStockPolicy::Unlimited->value, $freshFirst->getOutOfStockPolicy());
+        self::assertSame('2031-01-10', $freshFirst->getRestockDate('Y-m-d'));
+        self::assertSame(1.0, $freshFirst->getLowStockThreshold());
+        $freshSecond = $this->freshSaleElement($second);
+        self::assertSame(OutOfStockPolicy::Limited->value, $freshSecond->getOutOfStockPolicy());
+        self::assertSame(10.0, $freshSecond->getPreorderLimit());
+        self::assertSame('2031-03-15', $freshSecond->getRestockDate('Y-m-d'));
+        self::assertSame(3.5, $freshSecond->getLowStockThreshold());
+    }
+
+    public function testALineSkippedByTheGridKeepsItsPlaceInAStockSectionPostedByPlace(): void
+    {
+        $this->loginFullAdmin();
+        [$product, $first] = $this->productWithACombination();
+        $second = $this->factory->productSaleElement($product, ['quantity' => 7]);
+        $this->factory->productPrice($second, $this->defaultCurrency());
+        [, $foreign] = $this->productWithoutCombination();
+
+        $payload = [
+            '_token' => $this->tokenOf($product, 'combinations-form'),
+            'product_id' => $product->getId(),
+            'tax_rule' => $product->getTaxRuleId(),
+            'default_pse' => $first->getId(),
+        ] + CombinationGridFields::of([
+            // A line the page did not render for this product: skipped, it still holds the first place.
+            [$foreign, ['reference' => (string) $foreign->getRef(), 'quantity' => 7, 'price' => '25']],
+            [$first, ['reference' => (string) $first->getRef(), 'quantity' => 7, 'price' => '25']],
+            [$second, ['reference' => (string) $second->getRef(), 'quantity' => 7, 'price' => '25']],
+        ]);
+        $payload['out_of_stock_policy'] = ['2', '1', '2'];
+        $payload['preorder_limit'] = ['99', '', '10'];
+        $payload['restock_date'] = ['2031-12-31', '2031-01-10', '2031-03-15'];
+        $payload['low_stock_threshold'] = ['9', '1', '3.5'];
+        $this->client->request('POST', self::COMBINATIONS_URL, $payload);
+
+        self::assertSame(302, $this->client->getResponse()->getStatusCode());
+        $freshFirst = $this->freshSaleElement($first);
+        self::assertSame(OutOfStockPolicy::Unlimited->value, $freshFirst->getOutOfStockPolicy());
+        self::assertSame('2031-01-10', $freshFirst->getRestockDate('Y-m-d'));
+        self::assertSame(1.0, $freshFirst->getLowStockThreshold());
+        $freshSecond = $this->freshSaleElement($second);
+        self::assertSame(OutOfStockPolicy::Limited->value, $freshSecond->getOutOfStockPolicy());
+        self::assertSame(10.0, $freshSecond->getPreorderLimit());
+        self::assertSame('2031-03-15', $freshSecond->getRestockDate('Y-m-d'));
+        self::assertSame(3.5, $freshSecond->getLowStockThreshold());
+        self::assertNull($this->freshSaleElement($foreign)->getRestockDate(), 'The line of another product is not written.');
     }
 
     public function testAnEmptyFieldClearsTheSetting(): void
@@ -202,12 +275,12 @@ final class ProductCombinationStockSettingsTest extends WebIntegrationTestCase
         );
     }
 
-    public function testTheDefaultPricingFormSavesAndClearsTheStockSettings(): void
+    public function testAProductWithoutCombinationSavesAndClearsTheStockSettings(): void
     {
         $this->loginFullAdmin();
         [$product, $pse] = $this->productWithoutCombination();
 
-        $this->postDefault($product, $pse, [
+        $this->postSimpleProduct($product, $pse, [
             'out_of_stock_policy' => '2',
             'preorder_limit' => '8',
             'restock_date' => '2031-04-01',
@@ -221,7 +294,7 @@ final class ProductCombinationStockSettingsTest extends WebIntegrationTestCase
         self::assertSame('2031-04-01', $fresh->getRestockDate('Y-m-d'));
         self::assertSame(2.0, $fresh->getLowStockThreshold());
 
-        $this->postDefault($product, $pse, [
+        $this->postSimpleProduct($product, $pse, [
             'out_of_stock_policy' => '0',
             'preorder_limit' => '',
             'restock_date' => '',
@@ -235,12 +308,12 @@ final class ProductCombinationStockSettingsTest extends WebIntegrationTestCase
         self::assertNull($fresh->getLowStockThreshold());
     }
 
-    public function testTheDefaultPricingFormRefusesAnInvalidSettingAndSavesNothing(): void
+    public function testAProductWithoutCombinationRefusesAnInvalidSettingAndSavesNothing(): void
     {
         $this->loginFullAdmin();
         [$product, $pse] = $this->productWithoutCombination();
 
-        $this->postDefault($product, $pse, [
+        $this->postSimpleProduct($product, $pse, [
             'out_of_stock_policy' => '2',
             'preorder_limit' => '-4',
             'restock_date' => '',
@@ -266,12 +339,12 @@ final class ProductCombinationStockSettingsTest extends WebIntegrationTestCase
         $crawler = $this->client->request('GET', '/admin/products/combinations/tab?product_id='.$product->getId());
 
         $row = \sprintf('tbody[data-testid="combinations-row-%d"]', $pse->getId());
-        $options = $crawler->filter($row.' select[name="out_of_stock_policy[]"] option');
+        $options = $crawler->filter($row.' select[name^="out_of_stock_policy["] option');
         self::assertSame(['0', '1', '2'], $options->each(static fn ($option): string => (string) $option->attr('value')));
-        self::assertSame('2', $crawler->filter($row.' select[name="out_of_stock_policy[]"] option[selected]')->attr('value'));
-        self::assertSame('10', $crawler->filter($row.' input[name="preorder_limit[]"]')->attr('value'));
-        self::assertSame('2031-03-15', $crawler->filter($row.' input[name="restock_date[]"]')->attr('value'));
-        $threshold = $crawler->filter($row.' input[name="low_stock_threshold[]"]');
+        self::assertSame('2', $crawler->filter($row.' select[name^="out_of_stock_policy["] option[selected]')->attr('value'));
+        self::assertSame('10', $crawler->filter($row.' input[name^="preorder_limit["]')->attr('value'));
+        self::assertSame('2031-03-15', $crawler->filter($row.' input[name^="restock_date["]')->attr('value'));
+        $threshold = $crawler->filter($row.' input[name^="low_stock_threshold["]');
         self::assertSame('', $threshold->attr('value'), 'An inherited threshold is shown empty.');
         self::assertSame('20', $threshold->attr('placeholder'), 'The placeholder is the threshold of the shop.');
     }
@@ -288,18 +361,18 @@ final class ProductCombinationStockSettingsTest extends WebIntegrationTestCase
             $defaultPse->setOutOfStockPolicy((int) $policy)->save($this->getPropelConnection());
 
             $grid = $this->client->request('GET', '/admin/products/combinations/tab?product_id='.$product->getId());
-            $cell = $grid->filter(\sprintf('tbody[data-testid="combinations-row-%d"] td.bo-combinations-grid__identity [data-testid="combinations-stock-fields-%d"] div[data-controller="bo-stock-policy"]', $pse->getId(), $pse->getId()));
+            $cell = $grid->filter(\sprintf('tbody[data-testid="combinations-row-%d"] tr#combination-%d-more [data-testid="combinations-stock-fields-%d"] div[data-controller="bo-stock-policy"]', $pse->getId(), $pse->getId(), $pse->getId()));
             self::assertSame($limited, $cell->attr('data-bo-stock-policy-limited-value'), 'the grid hands the controller the value of the limited mode');
-            self::assertSame($hidden, str_contains((string) $cell->filter('input[name="preorder_limit[]"]')->attr('class'), 'd-none'));
+            self::assertSame($hidden, str_contains((string) $cell->filter('input[name^="preorder_limit["]')->attr('class'), 'd-none'));
 
             $form = $this->client->request('GET', '/admin/products/combinations/tab?product_id='.$withoutCombination->getId());
-            $block = $form->filter('form[data-testid="default-pse-form"] [data-controller="bo-stock-policy"]');
-            self::assertSame($limited, $block->attr('data-bo-stock-policy-limited-value'), 'the default form hands the controller the value of the limited mode');
+            $block = $form->filter(\sprintf('tr#combination-%d-more [data-controller="bo-stock-policy"]', $defaultPse->getId()));
+            self::assertSame($limited, $block->attr('data-bo-stock-policy-limited-value'), 'the line of a product without combination hands the controller the value of the limited mode');
             self::assertSame($hidden, str_contains((string) $block->filter('[data-bo-stock-policy-target="limit"]')->attr('class'), 'd-none'));
         }
     }
 
-    public function testTheStockSettingsAreVisibleInTheGridAndNotFoldedAway(): void
+    public function testTheStockSettingsAreASectionOfTheFoldAndNoLongerInTheLineOfTheName(): void
     {
         $this->loginFullAdmin();
         [$product, $pse] = $this->productWithACombination();
@@ -308,10 +381,10 @@ final class ProductCombinationStockSettingsTest extends WebIntegrationTestCase
 
         $row = \sprintf('tbody[data-testid="combinations-row-%d"]', $pse->getId());
         foreach (['out_of_stock_policy', 'preorder_limit', 'restock_date', 'low_stock_threshold'] as $field) {
-            $in = static fn (string $scope): string => \sprintf('%1$s %2$s input[name="%3$s[]"], %1$s %2$s select[name="%3$s[]"]', $row, $scope, $field);
+            $in = static fn (string $scope): string => \sprintf('%1$s %2$s input[name^="%3$s["], %1$s %2$s select[name^="%3$s["]', $row, $scope, $field);
             self::assertCount(1, $crawler->filter($in('tr')), $field.' is rendered once in the grid');
-            self::assertCount(0, $crawler->filter($in('tr[hidden]')), $field.' is not in the folded fields');
-            self::assertCount(1, $crawler->filter($in('tr:not([hidden]) td.bo-combinations-grid__identity')), $field.' is in the line of the name of the combination');
+            self::assertCount(1, $crawler->filter($in(\sprintf('tr#combination-%d-more[hidden] [data-testid="combinations-fold-stock-%d"]', $pse->getId(), $pse->getId()))), $field.' is in the section of the fold');
+            self::assertCount(0, $crawler->filter($in('td.bo-combinations-grid__identity')), $field.' is no longer in the line of the name of the combination');
         }
     }
 
@@ -334,10 +407,10 @@ final class ProductCombinationStockSettingsTest extends WebIntegrationTestCase
 
         $form = $crawler->filter('form[data-testid="combinations-form"]')->form();
         $form->setValues([
-            'out_of_stock_policy' => ['1', '2'],
-            'preorder_limit' => ['', '15'],
-            'restock_date' => ['2031-01-10', '2032-02-20'],
-            'low_stock_threshold' => ['4', '9.5'],
+            'out_of_stock_policy' => [$second->getId() => '1', $first->getId() => '2'],
+            'preorder_limit' => [$second->getId() => '', $first->getId() => '15'],
+            'restock_date' => [$second->getId() => '2031-01-10', $first->getId() => '2032-02-20'],
+            'low_stock_threshold' => [$second->getId() => '4', $first->getId() => '9.5'],
         ]);
         $this->client->submit($form);
 
@@ -354,7 +427,7 @@ final class ProductCombinationStockSettingsTest extends WebIntegrationTestCase
         self::assertSame(9.5, $freshFirst->getLowStockThreshold());
     }
 
-    public function testTheDefaultPricingFormShowsTheStoredSettings(): void
+    public function testAProductWithoutCombinationShowsTheStoredSettings(): void
     {
         $this->loginFullAdmin();
         [$product, $pse] = $this->productWithoutCombination();
@@ -363,44 +436,47 @@ final class ProductCombinationStockSettingsTest extends WebIntegrationTestCase
 
         $crawler = $this->client->request('GET', '/admin/products/combinations/tab?product_id='.$product->getId());
 
-        self::assertSame('1', $crawler->filter('form[data-testid="default-pse-form"] select[name="out_of_stock_policy"] option[selected]')->attr('value'));
-        $threshold = $crawler->filter('form[data-testid="default-pse-form"] input[name="low_stock_threshold"]');
+        self::assertSame('1', $crawler->filter(\sprintf('form[data-testid="combinations-form"] select[name="out_of_stock_policy[%d]"] option[selected]', $pse->getId()))->attr('value'));
+        $threshold = $crawler->filter(\sprintf('form[data-testid="combinations-form"] input[name="low_stock_threshold[%d]"]', $pse->getId()));
         self::assertSame('4', $threshold->attr('value'));
         self::assertSame('0', $threshold->attr('placeholder'), 'A global threshold of 0 is shown as 0.');
     }
 
     /**
      * @param list<ProductSaleElements>   $pses
-     * @param array<string, list<string>> $settings
+     * @param array<string, list<string>> $settings by place of the combination in $pses
      * @param list<string>|null           $prices
      */
     private function postGrid(Product $product, array $pses, array $settings, ?array $prices = null): void
     {
+        $rows = [];
+        foreach ($pses as $place => $pse) {
+            $values = ['reference' => (string) $pse->getRef(), 'quantity' => (float) $pse->getQuantity(), 'price' => $prices[$place] ?? '25'];
+            foreach ($settings as $name => $byPlace) {
+                $values[$name] = $byPlace[$place];
+            }
+            $rows[] = [$pse, $values];
+        }
+
         $this->client->request('POST', self::COMBINATIONS_URL, [
             '_token' => $this->tokenOf($product, 'combinations-form'),
             'product_id' => $product->getId(),
             'tax_rule' => $product->getTaxRuleId(),
             'default_pse' => $pses[0]->getId(),
-            'product_sale_element_id' => array_map(static fn (ProductSaleElements $pse): int => (int) $pse->getId(), $pses),
-            'reference' => array_map(static fn (ProductSaleElements $pse): string => (string) $pse->getRef(), $pses),
-            'quantity' => array_map(static fn (ProductSaleElements $pse): float => (float) $pse->getQuantity(), $pses),
-            'price' => $prices ?? array_map(static fn (): string => '25', $pses),
-        ] + $settings);
+        ] + CombinationGridFields::of($rows));
     }
 
     /**
      * @param array<string, string> $settings
      */
-    private function postDefault(Product $product, ProductSaleElements $pse, array $settings): void
+    private function postSimpleProduct(Product $product, ProductSaleElements $pse, array $settings): void
     {
-        $this->client->request('POST', self::DEFAULT_PRICE_URL, [
-            '_token' => $this->tokenOf($product, 'default-pse-form'),
+        $this->client->request('POST', self::COMBINATIONS_URL, [
+            '_token' => $this->tokenOf($product, 'combinations-form'),
             'product_id' => $product->getId(),
-            'product_sale_element_id' => $pse->getId(),
-            'reference' => $pse->getRef(),
             'tax_rule' => $product->getTaxRuleId(),
-            'quantity' => 7,
-        ] + $settings);
+            'default_pse' => $pse->getId(),
+        ] + CombinationGridFields::of([[$pse, $settings + ['reference' => $pse->getRef(), 'quantity' => 7]]]));
     }
 
     private function loginFullAdmin(): void

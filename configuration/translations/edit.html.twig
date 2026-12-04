@@ -25,8 +25,8 @@
             <div class="alert alert-danger">{{ 'The directory local/I18n does not exist or is not writable. Please fix this issue before.'|trans }}</div>
         {% endif %}
 
-        <form method="POST" id="translation_form" action="{{ path('admin.configuration.translations.update') }}" data-testid="translations-form"
-              data-action="submit->bo-translations#confirmUnsaved">
+        <form method="POST" id="translation_form" action="{{ symfony ? path('admin.configuration.translations.framework.update') : path('admin.configuration.translations.update') }}" data-testid="translations-form"
+              {% if symfony %}data-controller="bo-symfony-translations" data-action="submit->bo-symfony-translations#submit"{% else %}data-action="submit->bo-translations#confirmUnsaved"{% endif %}>
             <input type="hidden" name="_token" value="{{ assignToken() }}">
             <div class="row g-3 mb-3">
                 <div class="col-md-4">
@@ -48,7 +48,6 @@
                         <option value="mo"{% if item_to_translate == 'mo' %} selected{% endif %}>{{ 'Modules'|trans }}</option>
                         <option value="co"{% if item_to_translate == 'co' %} selected{% endif %}>{{ 'Thelia core'|trans }}</option>
                         <option value="in"{% if item_to_translate == 'in' %} selected{% endif %}>{{ 'Thelia Installation'|trans }}</option>
-                        <option value="wi"{% if item_to_translate == 'wi' %} selected{% endif %}>{{ 'Thelia Installation Wizard'|trans }}</option>
                     </select>
                 </div>
 
@@ -138,6 +137,9 @@
                 {% endif %}
             </div>
 
+            {% if symfony %}
+                {{ include('@BackOfficeDefaultTwig/configuration/translations/_framework_editor.html.twig') }}
+            {% else %}
             <div class="alert alert-info">
                 <div class="row align-items-start">
                     <div class="col-md-9">
@@ -195,7 +197,7 @@
             </div>
 
             {% if max_input_vars_warning %}
-                <div class="alert alert-danger">
+                <div class="alert alert-danger" data-testid="translations-max-input-vars">
                     {{ 'Cannot translate all fields. According to your PHP configuration, forms cannot contains more than %current_max_input_vars input fields, but at least %required_max_input_vars are required.'|trans({
                         '%current_max_input_vars': current_max_input_vars,
                         '%required_max_input_vars': required_max_input_vars,
@@ -269,6 +271,7 @@
                     saveLabel: 'Save and stay',
                     testid: 'translations-edit',
                 }) }}
+            {% endif %}
             {% endif %}
         </form>
     </div>

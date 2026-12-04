@@ -136,7 +136,7 @@ final class OrderHistoryTranslationCatalogueTest extends TestCase
      */
     private function catalogue(string $locale): array
     {
-        $path = $this->themeDir().'/translations/messages.'.$locale.'.php';
+        $path = $this->themeDir().'/translations/backoffice.'.$locale.'.php';
         self::assertFileExists($path);
 
         /** @var array<string, string> $catalogue */

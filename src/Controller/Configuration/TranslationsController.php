@@ -15,6 +15,9 @@ declare(strict_types=1);
 namespace BackOfficeDefaultTwigBundle\Controller\Configuration;
 
 use BackOfficeDefaultTwigBundle\Service\Admin\AdminAccessChecker;
+use BackOfficeDefaultTwigBundle\Service\Translation\SymfonyTranslationPresenter;
+use BackOfficeDefaultTwigBundle\Service\Translation\SymfonyTranslationSaver;
+use BackOfficeDefaultTwigBundle\Service\Translation\SymfonyTranslationSurfaceResolver;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Finder\Finder;
 use Symfony\Component\HttpFoundation\RedirectResponse;
@@ -23,6 +26,7 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
+use Symfony\Contracts\Translation\TranslatorInterface;
 use Thelia\Core\Event\TheliaEvents;
 use Thelia\Core\Event\Translation\TranslationEvent;
 use Thelia\Core\HttpFoundation\Session\Session as TheliaSession;
@@ -50,6 +54,10 @@ final class TranslationsController
         private readonly TemplateHelperInterface $templateHelper,
         private readonly UrlGeneratorInterface $urls,
         private readonly TokenProvider $tokens,
+        private readonly SymfonyTranslationSurfaceResolver $symfonySurfaces,
+        private readonly SymfonyTranslationPresenter $symfonyPresenter,
+        private readonly SymfonyTranslationSaver $symfonySaver,
+        private readonly TranslatorInterface $translator,
         #[Autowire(param: 'kernel.debug')]
         private readonly bool $developerModeEnabled = false,
     ) {
@@ -75,6 +83,55 @@ final class TranslationsController
         $this->tokens->checkToken((string) $request->request->get('_token'));
 
         return $this->renderEditor($request);
+    }
+
+    /**
+     * Saves the messages changed in the editor of a theme translated by the framework translator.
+     * The browser sends the changed messages only, as one JSON object (`changes`), so the size of
+     * the catalogue never meets the `max_input_vars` limit of PHP.
+     */
+    #[Route('/admin/configuration/translations/framework', name: 'admin.configuration.translations.framework.update', methods: ['POST'])]
+    public function updateFrameworkAction(Request $request): Response
+    {
+        if ($denied = $this->access->check(self::RESOURCE, [], AccessManager::UPDATE)) {
+            return $denied;
+        }
+
+        $this->tokens->checkToken((string) $request->request->get('_token', ''));
+
+        $itemToTranslate = (string) $request->request->get('item_to_translate', '');
+        $itemName = (string) $request->request->get('item_name', '');
+        $editable = $this->symfonySurfaces->resolve($itemToTranslate, $itemName);
+        $changes = json_decode((string) $request->request->get('changes', ''), true);
+
+        if (null === $editable || !\is_array($changes) || array_filter($changes, static fn (mixed $message): bool => null !== $message && !\is_string($message)) !== []) {
+            return new Response('', Response::HTTP_BAD_REQUEST);
+        }
+
+        /** @var array<string, string|null> $changes */
+        $refused = $this->symfonySaver->save($editable, $this->editionLocale($request), $changes, $this->developerModeEnabled);
+
+        $session = $request->getSession();
+        if ($session instanceof TheliaSession && [] !== $changes) {
+            $session->getFlashBag()->add(
+                [] === $refused ? 'success' : 'danger',
+                [] === $refused
+                    ? $this->translator->trans('Translations saved: %count%.', ['%count%' => \count($changes)])
+                    : $this->translator->trans('Nothing was saved. These translations do not keep the variables or the plural forms of the original text: %messages%', [
+                        '%messages%' => implode(', ', \array_slice(array_map(static fn (int|string $id): string => '"'.$id.'"', array_keys($refused)), 0, 5)),
+                    ]),
+            );
+        }
+
+        if ([] === $refused && 'close' === $request->request->get('save_mode')) {
+            return new RedirectResponse('/admin/configuration');
+        }
+
+        return new RedirectResponse($this->urls->generate(self::ROUTE, [
+            'item_to_translate' => $itemToTranslate,
+            'item_name' => $itemName,
+            'edit_language_id' => $this->editionLanguageId($request),
+        ]));
     }
 
     private function renderEditor(Request $request): Response
@@ -113,7 +170,24 @@ final class TranslationsController
             'email_templates_for_module' => '',
             'pdf_templates_for_module' => '',
             'has_admin_includes' => false,
+            'symfony' => null,
+            'can_update_translations' => false,
         ];
+
+        // Only a template the selector offers: the form posts the selected one back on save.
+        $offeredTemplates = [
+            'fo' => $context['fo_templates'],
+            'bo' => $context['bo_templates'],
+            'pf' => $context['pdf_templates'],
+            'ma' => $context['email_templates'],
+        ][$itemToTranslate] ?? [];
+        $symfonySurface = \in_array($itemName, $offeredTemplates, true) ? $this->symfonySurfaces->resolve($itemToTranslate, $itemName) : null;
+        if (null !== $symfonySurface) {
+            $context['symfony'] = $this->symfonyPresenter->present($symfonySurface, $locale, $this->developerModeEnabled);
+            $context['can_update_translations'] = $this->access->canUpdate(self::RESOURCE);
+
+            return new Response($this->twig->render(self::TEMPLATE, $context));
+        }
 
         $resolved = $this->resolveTarget($itemToTranslate, $itemName, $modulePart, $locale);
         $context = array_merge($context, $resolved['context']);
@@ -222,15 +296,6 @@ final class TranslationsController
                     $result['domain'] = 'install';
                     $result['i18n_directory'] = THELIA_SETUP_DIRECTORY.'I18n';
                     $result['walk_mode'] = TranslationEvent::WALK_MODE_TEMPLATE;
-                    $this->loadTranslation($result['i18n_directory'], $result['domain']);
-                }
-                break;
-            case 'wi':
-                if (\defined('THELIA_SETUP_WIZARD_DIRECTORY')) {
-                    $result['directory'] = THELIA_SETUP_WIZARD_DIRECTORY;
-                    $result['domain'] = 'wizard';
-                    $result['i18n_directory'] = THELIA_SETUP_WIZARD_DIRECTORY.'I18n';
-                    $result['walk_mode'] = TranslationEvent::WALK_MODE_PHP;
                     $this->loadTranslation($result['i18n_directory'], $result['domain']);
                 }
                 break;

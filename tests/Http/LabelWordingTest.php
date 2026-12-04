@@ -228,8 +228,8 @@ final class LabelWordingTest extends WebIntegrationTestCase
         $translator = $this->getService('translator');
 
         foreach (['Application cache cleared.' => 'Cache de l\'application vidé.', 'Web assets cache cleared.' => 'Cache des assets web vidé.', 'Images and documents cache cleared.' => 'Cache des images et des documents vidé.'] as $message => $french) {
-            self::assertSame($french, $translator->trans($message, [], null, 'fr_FR'));
-            self::assertSame($message, $translator->trans($message, [], null, 'en_US'));
+            self::assertSame($french, $translator->trans($message, [], 'backoffice', 'fr_FR'));
+            self::assertSame($message, $translator->trans($message, [], 'backoffice', 'en_US'));
         }
     }
 

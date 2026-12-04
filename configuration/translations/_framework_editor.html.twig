@@ -1,0 +1,113 @@
+{#
+    Editor of a theme whose Twig templates translate through the framework translator (|trans):
+    one row per message, what each theme of the chain says, and the translation the editor writes
+    (the shop's own translations, or the project theme in developer mode). The search and the
+    "missing only" filter run in the browser; the form sends the changed rows only, as one JSON
+    field, read by TranslationsController::updateFrameworkAction().
+#}
+<div class="alert alert-info" data-testid="framework-translations-info">
+    <p class="mb-2">
+        <i class="bi bi-info-circle me-1" aria-hidden="true"></i>
+        {{ 'Each row shows the text of the theme, then your translation, which replaces it on the shop. Empty a translation to show the text of the theme again.'|trans }}
+    </p>
+    <p class="mb-1 small" data-testid="framework-translations-file">
+        {{ 'Your translations are saved in %file%.'|trans({ '%file%': symfony.edited_file }) }}
+    </p>
+    {% if symfony.edits_project_theme %}
+        <p class="mb-0 small" data-testid="framework-translations-developer">
+            <strong>{{ 'Developer mode'|trans }}</strong>: {{ 'this file belongs to the project theme and is versioned with the code.'|trans }}
+        </p>
+    {% else %}
+        <p class="mb-0 small text-muted" data-testid="framework-translations-servers">
+            <i class="bi bi-hdd-stack me-1" aria-hidden="true"></i>
+            {{ 'The files of the theme are never changed, so an update of the theme keeps your translations. They are saved on this server only: if the shop runs on several servers, copy the local/I18n/symfony directory to each of them.'|trans }}
+        </p>
+    {% endif %}
+</div>
+
+<input type="hidden" name="changes" value="{}" data-bo-symfony-translations-target="changes">
+
+<div class="d-flex flex-wrap align-items-center gap-3 mb-3">
+    <div class="col-12 col-md-4">
+        <label class="visually-hidden" for="framework_translations_search">{{ 'Search a text'|trans }}</label>
+        <input type="search" id="framework_translations_search" class="form-control" placeholder="{{ 'Search a text'|trans }}"
+               data-bo-symfony-translations-target="search" data-action="input->bo-symfony-translations#filter" data-testid="framework-translations-search">
+    </div>
+    <div class="form-check">
+        <input class="form-check-input" type="checkbox" id="framework_translations_missing"
+               data-bo-symfony-translations-target="missingOnly" data-action="change->bo-symfony-translations#filter" data-testid="framework-translations-missing-only">
+        <label class="form-check-label" for="framework_translations_missing">{{ 'View only missing translations.'|trans }}</label>
+    </div>
+    <div class="small text-muted ms-auto" aria-live="polite" data-testid="framework-translations-counter">
+        {{ 'Shown texts'|trans }} <span data-bo-symfony-translations-target="shownCount">{{ symfony.count }}</span> / {{ symfony.count }},
+        {{ 'Missing translations'|trans }} <span data-testid="framework-translations-missing-count">{{ symfony.missing_count }}</span>
+    </div>
+</div>
+
+{% if symfony.rows is empty %}
+    <div class="alert alert-info">{{ 'Did not found any text to translate.'|trans }}</div>
+{% else %}
+    <div class="table-responsive">
+        <table class="table table-sm table-striped align-middle bo-table-wrap" data-testid="framework-translations-table">
+            <thead>
+                <tr>
+                    <th scope="col" class="w-25">{{ 'Text'|trans }}</th>
+                    {% for theme in symfony.themes %}
+                        <th scope="col" data-testid="framework-translations-theme-column">{{ 'Theme %name%'|trans({ '%name%': theme }) }}</th>
+                    {% endfor %}
+                    <th scope="col" class="w-25">
+                        {{ symfony.edits_project_theme ? 'Translation of the project theme'|trans : 'Your translation'|trans }}
+                    </th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in symfony.rows %}
+                    {% set multiline = '\n' in (row.reference ?? row.id) or '\n' in (row.edited ?? '') %}
+                    <tr data-bo-symfony-translations-target="row" data-testid="framework-translation-row"
+                        data-id="{{ row.id }}" data-reference="{{ row.reference ?? row.id }}" data-missing="{{ row.missing ? '1' : '0' }}">
+                        <td>
+                            <span class="d-block text-break">{{ row.id }}</span>
+                            {% if row.reference is not null and row.reference != row.id %}
+                                <span class="d-block small text-muted text-break">{{ row.reference }}</span>
+                            {% endif %}
+                            {% if row.missing %}
+                                <span class="badge text-bg-warning" data-testid="framework-translation-missing">{{ 'Missing translation'|trans }}</span>
+                            {% endif %}
+                            {% if not row.used %}
+                                <span class="badge text-bg-light" title="{{ 'No template of the theme uses this text, or it is built at run time.'|trans }}">{{ 'Not found in the templates'|trans }}</span>
+                            {% endif %}
+                        </td>
+                        {% for theme in symfony.themes %}
+                            <td class="small text-break" data-testid="framework-translation-theme">{{ row.themes[theme] ?? '' }}</td>
+                        {% endfor %}
+                        <td>
+                            {% set field_attributes %}
+                                class="form-control form-control-sm" aria-label="{{ 'Translation of %text%'|trans({ '%text%': row.id }) }}"
+                                placeholder="{{ row.shown ?? '' }}" data-original="{{ row.edited ?? '' }}" data-testid="framework-translation-input"
+                                data-bo-symfony-translations-target="input" data-action="input->bo-symfony-translations#track"
+                                {% if not can_update_translations %}readonly{% endif %}
+                            {% endset %}
+                            {% if multiline %}
+                                <textarea rows="3" {{ field_attributes }}>{{ row.edited ?? '' }}</textarea>
+                            {% else %}
+                                <input type="text" value="{{ row.edited ?? '' }}" {{ field_attributes }}>
+                            {% endif %}
+                            <div class="invalid-feedback" data-bo-symfony-translations-target="feedback"></div>
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+{% endif %}
+
+<template data-bo-symfony-translations-target="messages"
+          data-variables="{{ 'Keep the variables of the original text: %variables%'|trans }}"
+          data-plural="{{ 'Keep the plural forms of the original text, separated by |'|trans }}"></template>
+
+{% if can_update_translations %}
+    {{ component('BoSaveModeToolbar', {
+        saveLabel: 'Save and stay',
+        testid: 'framework-translations',
+    }) }}
+{% endif %}

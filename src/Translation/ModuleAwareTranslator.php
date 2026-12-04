@@ -32,13 +32,21 @@ use Thelia\Core\Translation\Translator as TheliaTranslator;
  *
  * This decorator routes module domains to the Thelia translator, which already
  * holds every module and template catalogue plus the admin locale. Theme and
- * framework domains ('messages', 'validators', no domain) keep using the
- * Symfony translator untouched, and the delegation only applies to /admin
+ * framework domains ('messages', 'validators', 'backoffice', no domain) keep
+ * using the Symfony translator, and the delegation only applies to /admin
  * requests so the front office is left as-is.
+ *
+ * The back office catalogue is the 'backoffice' domain, apart from the front
+ * theme's 'messages', so a key both define keeps its front wording on the
+ * storefront. Its templates, form labels and the module hooks that translate
+ * without a domain still ask for 'messages': on /admin, such a lookup reads the
+ * back office catalogue first.
  */
 #[AsDecorator('translator')]
 final readonly class ModuleAwareTranslator implements TranslatorInterface, TranslatorBagInterface, LocaleAwareInterface, WarmableInterface
 {
+    public const BACK_OFFICE_DOMAIN = 'backoffice';
+
     public function __construct(
         #[AutowireDecorated]
         private TranslatorInterface&TranslatorBagInterface&LocaleAwareInterface $inner,
@@ -48,6 +56,11 @@ final readonly class ModuleAwareTranslator implements TranslatorInterface, Trans
 
     public function trans(?string $id, array $parameters = [], ?string $domain = null, ?string $locale = null): string
     {
+        if (null !== $id && $this->isThemeDomain($domain) && $this->isAdminRequest()
+            && $this->inner->getCatalogue($locale)->has($id, self::BACK_OFFICE_DOMAIN)) {
+            return $this->inner->trans($id, $parameters, self::BACK_OFFICE_DOMAIN, $locale);
+        }
+
         if (!$this->isModuleDomain($domain) || !$this->isAdminRequest()) {
             return $this->inner->trans($id, $parameters, $domain, $locale);
         }
@@ -102,7 +115,12 @@ final readonly class ModuleAwareTranslator implements TranslatorInterface, Trans
 
     private function isModuleDomain(?string $domain): bool
     {
-        return null !== $domain && 'messages' !== $domain && 'validators' !== $domain;
+        return null !== $domain && 'messages' !== $domain && 'validators' !== $domain && self::BACK_OFFICE_DOMAIN !== $domain;
+    }
+
+    private function isThemeDomain(?string $domain): bool
+    {
+        return null === $domain || 'messages' === $domain;
     }
 
     private function isAdminRequest(): bool

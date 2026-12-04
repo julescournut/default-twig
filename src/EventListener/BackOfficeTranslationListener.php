@@ -22,7 +22,8 @@ use Thelia\Core\Translation\Translator;
 
 /**
  * The Twig `|trans` filter resolves against the Symfony translator (domain
- * 'messages', auto-fed by every translations/messages.<locale>.php), while
+ * 'backoffice', auto-fed by every translations/backoffice.<locale>.php, which
+ * ModuleAwareTranslator reads first for a 'messages' lookup on /admin), while
  * PHP-side code such as presenters, controllers and forms resolves against the
  * Thelia translator (domain 'core'). This listener feeds the same catalogues to
  * the Thelia translator so both paths share one source of strings — for every
@@ -54,8 +55,8 @@ final class BackOfficeTranslationListener
         $translator = Translator::getInstance();
         $dir = \dirname(__DIR__, 2).'/translations';
 
-        foreach (glob($dir.'/messages.*.php') ?: [] as $file) {
-            if (preg_match('#/messages\.([a-z]{2}_[A-Z]{2})\.php$#', $file, $m)) {
+        foreach (glob($dir.'/backoffice.*.php') ?: [] as $file) {
+            if (preg_match('#/backoffice\.([a-z]{2}_[A-Z]{2})\.php$#', $file, $m)) {
                 $translator->addResource('php', $file, $m[1], 'core');
             }
         }
