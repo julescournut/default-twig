@@ -20,6 +20,7 @@ use BackOfficeDefaultTwigBundle\Service\Admin\AdminFormAction;
 use BackOfficeDefaultTwigBundle\Service\Admin\AdminLogger;
 use BackOfficeDefaultTwigBundle\Service\Bundle\BundleCore;
 use BackOfficeDefaultTwigBundle\Service\Company\CompanyLinks;
+use BackOfficeDefaultTwigBundle\Service\Credit\OrderSettlementContext;
 use BackOfficeDefaultTwigBundle\Service\I18n\CountryFlag;
 use BackOfficeDefaultTwigBundle\Service\I18n\CountryStateProvider;
 use BackOfficeDefaultTwigBundle\Service\I18n\MoneyFormatter;
@@ -134,6 +135,7 @@ final class OrderController
         private readonly CompanyLinks $companyLinks,
         private readonly OrderPickingSlipRenderer $pickingSlipRenderer,
         private readonly MoneyFormatter $money,
+        private readonly OrderSettlementContext $settlementContext,
     ) {
     }
 
@@ -196,6 +198,7 @@ final class OrderController
             [
                 'order' => $order,
                 'order_company' => $this->companyLinks->ofOrder($order),
+                'order_settlements' => $this->settlementContext->forOrder($order, $locale),
                 'sale_unit_title' => $this->orderSaleUnits->titleOf($order, $locale),
                 'active_tab' => 'shipments' === $request->query->get('tab') ? 'shipments' : 'cart',
                 'order_items' => $this->orderItemsPage($order_id, $itemsPage, $itemsPerPage),

@@ -17,6 +17,8 @@ namespace BackOfficeDefaultTwigBundle\Controller;
 use BackOfficeDefaultTwigBundle\Repository\DataTransferRepository;
 use BackOfficeDefaultTwigBundle\Service\Admin\AdminAccessChecker;
 use BackOfficeDefaultTwigBundle\Service\Admin\DataTransferFormOptions;
+use BackOfficeDefaultTwigBundle\Service\Admin\ExportAccess;
+use BackOfficeDefaultTwigBundle\Service\Admin\ExportFilters;
 use BackOfficeDefaultTwigBundle\Service\Admin\ExportLaunchAction;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -25,6 +27,7 @@ use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Thelia\Core\Security\AccessManager;
 use Thelia\Core\Security\Resource\AdminResources;
+use Thelia\Domain\DataTransfer\Export\FilterableExportInterface;
 use Thelia\Domain\DataTransfer\ExportHandler;
 use Twig\Environment;
 
@@ -41,11 +44,12 @@ final readonly class ExportController
         private DataTransferRepository $repository,
         private DataTransferFormOptions $formOptions,
         private ExportLaunchAction $launchAction,
+        private ExportAccess $exportAccess,
     ) {
     }
 
     #[Route('/admin/export/{id}', name: 'export.view', methods: ['GET'], requirements: ['id' => '\d+'])]
-    public function view(int $id): Response
+    public function view(int $id, Request $request): Response
     {
         if ($denied = $this->access->check(AdminResources::EXPORT, [], AccessManager::VIEW)) {
             return $denied;
@@ -56,11 +60,18 @@ final readonly class ExportController
             return new RedirectResponse($this->urls->generate('export.list'));
         }
 
+        if ($denied = $this->exportAccess->check($export)) {
+            return $denied;
+        }
+
         $export->setLocale($this->repository->defaultLocale());
+        // The filters of the screen that opened the export, carried to the launch by the form: only for an export that takes them.
+        $filters = $export->isHandlerAvailable() && $export->getHandleClassInstance() instanceof FilterableExportInterface ? ExportFilters::clean($request->query->all('filters')) : [];
 
         return new Response($this->twig->render('@BackOfficeDefaultTwig/export/edit.html.twig', [
             'export' => $export,
             'export_id' => $id,
+            'export_filters' => $filters,
             'serializers' => $this->formOptions->serializers($export->isHandlerAvailable() ? $export->getHandleClassInstance() : null),
             'archivers' => $this->formOptions->archivers(),
             'languages' => $this->formOptions->languages(),
@@ -84,6 +95,11 @@ final readonly class ExportController
         if ($export === null) {
             return new RedirectResponse($this->urls->generate('export.list'));
         }
+
+        if ($denied = $this->exportAccess->check($export)) {
+            return $denied;
+        }
+        $this->exportAccess->logLaunch($export, $request);
 
         return $this->launchAction->launch($export, $request);
     }

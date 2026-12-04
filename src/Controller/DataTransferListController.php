@@ -17,6 +17,7 @@ namespace BackOfficeDefaultTwigBundle\Controller;
 use BackOfficeDefaultTwigBundle\Repository\DataTransferRepository;
 use BackOfficeDefaultTwigBundle\Service\Admin\AdminAccessChecker;
 use BackOfficeDefaultTwigBundle\Service\Admin\AdminFormAction;
+use BackOfficeDefaultTwigBundle\Service\Admin\ExportAccess;
 use BackOfficeDefaultTwigBundle\Service\Admin\UpdatePositionEventFactory;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -39,6 +40,7 @@ final readonly class DataTransferListController
         private UrlGeneratorInterface $urls,
         private DataTransferRepository $repository,
         private UpdatePositionEventFactory $positions,
+        private ExportAccess $exportAccess,
     ) {
     }
 
@@ -50,7 +52,7 @@ final readonly class DataTransferListController
         }
 
         return new Response($this->twig->render('@BackOfficeDefaultTwig/export/list.html.twig', [
-            'categories' => $this->repository->findExportCatalogue($this->repository->defaultLocale()),
+            'categories' => $this->repository->findExportCatalogue($this->repository->defaultLocale(), $this->exportAccess->mayRun(...)),
             'position_url' => $this->urls->generate('export.position'),
         ]));
     }

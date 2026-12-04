@@ -1,0 +1,266 @@
+{% extends '@BackOfficeDefaultTwig/base.html.twig' %}
+
+{% macro tile(label, value, icon, accent, testid, note = null) %}
+    <div class="col-6 col-md-3">
+        <div class="h-100 border rounded-3 bg-body" data-testid="{{ testid }}">
+            <div class="p-3">
+                <div class="d-flex align-items-center gap-2 text-muted small">
+                    <span class="rounded-circle bg-{{ accent }}-subtle text-{{ accent }} d-inline-flex align-items-center justify-content-center flex-shrink-0" style="width:28px;height:28px;">
+                        <i class="bi {{ icon }}" aria-hidden="true"></i>
+                    </span>
+                    <span>{{ label }}</span>
+                </div>
+                <div class="h5 mb-0 fw-semibold mt-2" dir="ltr" data-testid="{{ testid }}-value">{{ value }}</div>
+                {% if note %}<div class="small text-muted mt-1" data-testid="{{ testid }}-note">{{ note }}</div>{% endif %}
+            </div>
+        </div>
+    </div>
+{% endmacro %}
+
+{% block title %}{{ 'Account'|trans }} - {{ customer.firstname }} {{ customer.lastname }}{% endblock %}
+{% block body_testid %}customer-account{% endblock %}
+
+{% block breadcrumb %}
+    <nav aria-label="breadcrumb" class="mb-3">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="{{ path('admin.home') }}">{{ 'Home'|trans }}</a></li>
+            {% if can_view_customer %}
+                <li class="breadcrumb-item"><a href="{{ path('admin.customers') }}">{{ 'Customers'|trans }}</a></li>
+                <li class="breadcrumb-item"><a href="{{ customer_url }}">{{ customer.firstname }} {{ customer.lastname }}</a></li>
+            {% else %}
+                <li class="breadcrumb-item">{{ customer.firstname }} {{ customer.lastname }}</li>
+            {% endif %}
+            <li class="breadcrumb-item active" aria-current="page">{{ 'Account'|trans }}</li>
+        </ol>
+    </nav>
+{% endblock %}
+
+{% block content %}
+    <div class="container-fluid" data-testid="customer-account-page">
+        <h1 class="h3 mb-2">
+            {{ customer.firstname }} {{ customer.lastname }}
+            <small class="text-secondary">{{ customer.ref }}</small>
+            {% if position.blocked %}
+                <span class="badge text-bg-danger align-middle" data-testid="account-blocked-badge"><i class="bi bi-slash-circle" aria-hidden="true"></i> {{ 'Blocked'|trans }}</span>
+            {% endif %}
+            {% if position.override_active %}
+                <span class="badge text-bg-warning align-middle" data-testid="account-override-badge"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> {{ 'One-off overrun'|trans }}</span>
+            {% endif %}
+        </h1>
+
+        <ul class="nav nav-tabs mb-3" data-testid="customer-account-tabs">
+            {% if can_view_customer %}
+                <li class="nav-item"><a class="nav-link" href="{{ customer_url }}" data-testid="customer-account-tab-customer">{{ 'Customer'|trans }}</a></li>
+            {% endif %}
+            <li class="nav-item"><a class="nav-link active" href="{{ path('admin.customer.account.view', { customer_id: customer.id }) }}" aria-current="page" data-testid="customer-account-tab-account">{{ 'Account'|trans }}</a></li>
+        </ul>
+
+        <div class="row g-3 mb-3" data-testid="account-position">
+            {% if position.has_right %}
+                {{ _self.tile('Credit limit'|trans, position.limit, 'bi-speedometer2', 'primary', 'account-limit') }}
+            {% else %}
+                {{ _self.tile('Credit limit'|trans, '-', 'bi-speedometer2', 'secondary', 'account-limit', 'No right to pay on account'|trans) }}
+            {% endif %}
+            {{ _self.tile('Outstanding'|trans, position.outstanding, 'bi-hourglass-split', 'info', 'account-outstanding', position.recalculated ? 'Recalculated from the orders and the settlements'|trans : null) }}
+            {% if position.has_right %}
+                {{ _self.tile('Available'|trans, position.available, 'bi-wallet2', position.overdrawn ? 'danger' : 'success', 'account-available', position.overdrawn ? 'The outstanding is over the limit'|trans : null) }}
+            {% else %}
+                {{ _self.tile('Available'|trans, '-', 'bi-wallet2', 'secondary', 'account-available') }}
+            {% endif %}
+            <div class="col-6 col-md-3 d-flex align-items-stretch">
+                <form method="get" action="{{ path('admin.customer.account.view', { customer_id: customer.id }) }}" class="w-100 d-flex" data-testid="account-recalculate-form">
+                    <input type="hidden" name="recalculate" value="1">
+                    <button type="submit" class="btn btn-outline-secondary w-100" data-testid="account-recalculate"><i class="bi bi-arrow-repeat" aria-hidden="true"></i> {{ 'Recalculate'|trans }}</button>
+                </form>
+            </div>
+        </div>
+
+        <div class="row g-3 mb-3">
+            <div class="col-lg-6">
+                <div class="card h-100" data-testid="account-terms">
+                    <div class="card-header">{{ 'Applicable trade terms'|trans }}</div>
+                    <div class="card-body small">
+                        {% if terms %}
+                            <dl class="row mb-0">
+                                <dt class="col-sm-5 fw-normal text-muted">{{ 'Trade terms'|trans }}</dt>
+                                <dd class="col-sm-7"><a href="{{ terms.url }}" data-testid="account-terms-link">{{ terms.code }}</a>{% if terms.title %} <span class="text-muted">{{ terms.title }}</span>{% endif %}</dd>
+                                <dt class="col-sm-5 fw-normal text-muted">{{ 'Coming from'|trans }}</dt>
+                                <dd class="col-sm-7" data-testid="account-terms-origin">{{ terms.origin }}</dd>
+                                <dt class="col-sm-5 fw-normal text-muted">{{ 'Payment delay'|trans }}</dt>
+                                <dd class="col-sm-7" data-testid="account-terms-delay">{{ terms.delay }}, {{ terms.start|lower }}</dd>
+                                <dt class="col-sm-5 fw-normal text-muted">{{ 'Free delivery from'|trans }}</dt>
+                                <dd class="col-sm-7" dir="ltr">{{ terms.freeShipping ?? '-' }}</dd>
+                                <dt class="col-sm-5 fw-normal text-muted">{{ 'Early payment discount (%)'|trans }}</dt>
+                                <dd class="col-sm-7" dir="ltr">{{ terms.discount ?? '-' }}</dd>
+                                <dt class="col-sm-5 fw-normal text-muted">{{ 'Priority'|trans }}</dt>
+                                <dd class="col-sm-7 mb-0">{{ terms.priority }}</dd>
+                            </dl>
+                        {% else %}
+                            <p class="text-muted mb-0" data-testid="account-terms-none">{{ 'No trade terms apply to this customer: the payment and delivery choices are the ones of the shop.'|trans }}</p>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-6">
+                <div class="card h-100" data-testid="account-ageing">
+                    <div class="card-header">{{ 'Age of what is owed'|trans }}</div>
+                    <div class="card-body">
+                        <table class="table table-sm mb-0">
+                            <tbody>
+                                {% for bracket in ageing %}
+                                    <tr data-testid="account-ageing-{{ bracket.key }}">
+                                        <th scope="row" class="fw-normal">{{ bracket.label }}</th>
+                                        <td class="text-end" dir="ltr">{{ bracket.amount }}</td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card mb-3" data-testid="account-decisions">
+            <div class="card-header">{{ 'Decisions of the shop'|trans }}</div>
+            <div class="card-body">
+                <div class="d-flex flex-wrap gap-4 align-items-start">
+                    <div>
+                        <p class="mb-2 small text-muted">{{ 'A blocked customer cannot pay on account, whatever the credit left.'|trans }}</p>
+                        {% if can_update %}
+                            <form method="post" action="{{ path(position.blocked ? 'admin.customer.account.unblock' : 'admin.customer.account.block', { customer_id: customer.id }) }}" class="m-0" data-testid="account-block-form">
+                                <input type="hidden" name="_token" value="{{ assignToken() }}">
+                                {% if position.blocked %}
+                                    <button type="submit" class="btn btn-outline-success" data-testid="account-unblock"><i class="bi bi-unlock" aria-hidden="true"></i> {{ 'Unblock'|trans }}</button>
+                                {% else %}
+                                    <button type="submit" class="btn btn-outline-danger" data-testid="account-block"><i class="bi bi-slash-circle" aria-hidden="true"></i> {{ 'Block'|trans }}</button>
+                                {% endif %}
+                            </form>
+                        {% endif %}
+                    </div>
+                    <div>
+                        <p class="mb-2 small text-muted">
+                            {% if position.override_until %}
+                                <span data-testid="account-override-until">{{ 'Overrun allowed until %date%.'|trans({ '%date%': position.override_until|format_datetime('medium', 'short') }) }}</span>
+                            {% else %}
+                                {{ 'Allow a one-off overrun of the credit limit.'|trans }}
+                            {% endif %}
+                        </p>
+                        {% if can_update %}
+                            {% if position.override_until %}
+                                <form method="post" action="{{ path('admin.customer.account.override_revoke', { customer_id: customer.id }) }}" class="m-0 mb-2" data-testid="account-override-revoke-form">
+                                    <input type="hidden" name="_token" value="{{ assignToken() }}">
+                                    <button type="submit" class="btn btn-outline-secondary" data-testid="account-override-revoke"><i class="bi bi-x-circle" aria-hidden="true"></i> {{ 'Revoke the overrun'|trans }}</button>
+                                </form>
+                            {% endif %}
+                            <form method="post" action="{{ path('admin.customer.account.override', { customer_id: customer.id }) }}" class="d-flex flex-wrap gap-2 align-items-end m-0" data-testid="account-override-form">
+                                <input type="hidden" name="_token" value="{{ assignToken() }}">
+                                <div>
+                                    <label class="form-label small mb-1" for="account-override-until">{{ 'Allow a one-off overrun until'|trans }}</label>
+                                    <input type="date" id="account-override-until" name="override_until" class="form-control" min="{{ today|date('Y-m-d') }}" required>
+                                </div>
+                                <button type="submit" class="btn btn-outline-warning" data-testid="account-override-submit"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> {{ 'Allow'|trans }}</button>
+                            </form>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card mb-3" id="account-orders" data-testid="account-orders">
+            <div class="card-header">{{ 'Orders making up the outstanding'|trans }} <span class="badge text-bg-light border">{{ orders_total }}</span></div>
+            <div class="card-body">
+                {% if orders %}
+                    <div class="table-responsive">
+                        <table class="table table-sm align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th scope="col">{{ 'Reference'|trans }}</th>
+                                    <th scope="col">{{ 'Date'|trans }}</th>
+                                    <th scope="col">{{ 'Due date'|trans }}</th>
+                                    <th scope="col" class="text-end">{{ 'Total'|trans }}</th>
+                                    <th scope="col" class="text-end">{{ 'Settled'|trans }}</th>
+                                    <th scope="col" class="text-end">{{ 'Balance'|trans }}</th>
+                                    <th scope="col" class="text-end">{{ 'Days late'|trans }}</th>
+                                    {% if can_update %}<th scope="col"><span class="visually-hidden">{{ 'Actions'|trans }}</span></th>{% endif %}
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for order in orders %}
+                                    <tr data-testid="account-order-{{ order.id }}">
+                                        <td><a href="{{ order.url }}">{{ order.ref }}</a></td>
+                                        <td>{{ order.orderedAt ? order.orderedAt|format_date('short') : '-' }}</td>
+                                        <td>{{ order.dueDate ? order.dueDate|format_date('short') : '-' }}</td>
+                                        <td class="text-end" dir="ltr">{{ order.total }}</td>
+                                        <td class="text-end" dir="ltr">{{ order.settled }}</td>
+                                        <td class="text-end" dir="ltr" data-testid="account-order-balance">{{ order.balance }}</td>
+                                        <td class="text-end">{% if order.daysOverdue > 0 %}<span class="badge text-bg-danger" data-testid="account-order-late">{{ order.daysOverdue }}</span>{% else %}-{% endif %}</td>
+                                        {% if can_update %}
+                                            <td class="text-end">{% include '@BackOfficeDefaultTwig/credit/_settle_form.html.twig' with { order_id: order.id, balance: order.balanceRaw, return_to: 'account', today: today, testid: 'account-settle-' ~ order.id } only %}</td>
+                                        {% endif %}
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    <p class="text-muted mb-0" data-testid="account-orders-empty">{{ 'No order is waiting to be settled.'|trans }}</p>
+                {% endif %}
+                {% if orders_last_page > 1 %}
+                    {{ component('BoPagination', {
+                        route: 'admin.customer.account.view',
+                        currentPage: orders_page,
+                        lastPage: orders_last_page,
+                        pageParam: 'orders_page',
+                        fragment: 'account-orders',
+                        routeParams: { customer_id: customer.id },
+                        ariaLabel: 'Orders of the outstanding pagination'|trans,
+                        testid: 'account-orders-pagination',
+                    }) }}
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="card mb-3" id="account-settlements" data-testid="account-settlements">
+            <div class="card-header">{{ 'Settlements'|trans }} <span class="badge text-bg-light border">{{ settlements_total }}</span></div>
+            <div class="card-body">
+                {% if settlements %}
+                    <div class="table-responsive">
+                        <table class="table table-sm align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th scope="col">{{ 'Paid on'|trans }}</th>
+                                    <th scope="col">{{ 'Order'|trans }}</th>
+                                    <th scope="col" class="text-end">{{ 'Amount'|trans }}</th>
+                                    <th scope="col">{{ 'Method'|trans }}</th>
+                                    <th scope="col">{{ 'Reference'|trans }}</th>
+                                    <th scope="col">{{ 'Note'|trans }}</th>
+                                    <th scope="col">{{ 'Entered by'|trans }}</th>
+                                    {% if can_update %}<th scope="col"><span class="visually-hidden">{{ 'Actions'|trans }}</span></th>{% endif %}
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for settlement in settlements %}
+                                    {% include '@BackOfficeDefaultTwig/credit/_settlement_row.html.twig' with { settlement: settlement, can_update: can_update, return_to: 'account' } only %}
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    <p class="text-muted mb-0" data-testid="account-settlements-empty">{{ 'No settlement was entered for this customer yet.'|trans }}</p>
+                {% endif %}
+                {% if settlements_last_page > 1 %}
+                    {{ component('BoPagination', {
+                        route: 'admin.customer.account.view',
+                        currentPage: settlements_page,
+                        lastPage: settlements_last_page,
+                        pageParam: 'settlements_page',
+                        fragment: 'account-settlements',
+                        routeParams: { customer_id: customer.id },
+                        ariaLabel: 'Settlements pagination'|trans,
+                        testid: 'account-settlements-pagination',
+                    }) }}
+                {% endif %}
+            </div>
+        </div>
+    </div>
+{% endblock %}

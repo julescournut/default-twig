@@ -175,17 +175,23 @@ final class TranslationsController
         ];
 
         // Only a template the selector offers: the form posts the selected one back on save.
-        $offeredTemplates = [
+        $offeredTemplatesByItem = [
             'fo' => $context['fo_templates'],
             'bo' => $context['bo_templates'],
             'pf' => $context['pdf_templates'],
             'ma' => $context['email_templates'],
-        ][$itemToTranslate] ?? [];
+        ];
+        $offeredTemplates = $offeredTemplatesByItem[$itemToTranslate] ?? [];
         $symfonySurface = \in_array($itemName, $offeredTemplates, true) ? $this->symfonySurfaces->resolve($itemToTranslate, $itemName) : null;
         if (null !== $symfonySurface) {
             $context['symfony'] = $this->symfonyPresenter->present($symfonySurface, $locale, $this->developerModeEnabled);
             $context['can_update_translations'] = $this->access->canUpdate(self::RESOURCE);
 
+            return new Response($this->twig->render(self::TEMPLATE, $context));
+        }
+
+        // A template the selector leaves out has no valid descriptor, which the Thelia editor cannot read.
+        if (isset($offeredTemplatesByItem[$itemToTranslate]) && !\in_array($itemName, $offeredTemplates, true)) {
             return new Response($this->twig->render(self::TEMPLATE, $context));
         }
 

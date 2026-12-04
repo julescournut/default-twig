@@ -463,6 +463,7 @@ return [
     'Do compress' => 'Komprimieren',
     'Do not use a product template' => 'Keine Produktvorlage benutzen',
     'Do this export' => 'Diesen Export machen',
+    'This export applies the filters of the screen it was opened from.' => 'Dieser Export wendet die Filter der Seite an, von der aus er geöffnet wurde.',
     'Do you really want to cancel this order?' => 'Möchten Sie diese Bestellung wirklich stornieren?',
     'Do you really want to delete this administrator?' => 'Möchten Sie diesen Administrator wirklich löschen?',
     'Do you really want to delete this attribute?' => 'Möchten Sie dieses Attribut wirklich löschen?',

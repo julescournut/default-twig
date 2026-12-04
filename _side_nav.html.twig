@@ -46,11 +46,12 @@
 
             {% set canViewCustomers = is_granted('VIEW', 'admin.customer') %}
             {% set canViewCompanies = is_granted('VIEW', 'admin.company') %}
-            {% if canViewCustomers or canViewCompanies %}
-                {% set active = nav.is_section(current_path, ['/admin/customer', '/admin/companies']) %}
+            {% set canViewCredit = is_granted('VIEW', 'admin.customer.credit') %}
+            {% if canViewCustomers or canViewCompanies or canViewCredit %}
+                {% set active = nav.is_section(current_path, ['/admin/customer', '/admin/companies', '/admin/credit']) %}
                 {% set hookFragments = canViewCustomers ? hook_block('main.top-menu-customer', { fields: 'id,class,url,title' }) : [] %}
                 <li class="nav-item" data-testid="bo-nav-customer">
-                    {% if hookFragments is empty and not canViewCompanies %}
+                    {% if hookFragments is empty and not canViewCompanies and not canViewCredit %}
                         <a class="nav-link {{ active ? 'active' : '' }}" href="{{ path('admin.customers') }}">
                             <i class="bi bi-people me-2" aria-hidden="true"></i>
                             {{ 'Customers'|trans }}
@@ -67,6 +68,9 @@
                             {% endif %}
                             {% if canViewCompanies %}
                                 <li><a class="nav-link" href="{{ path('admin.company.list') }}" data-testid="bo-nav-customer-companies">{{ 'Companies'|trans }}</a></li>
+                            {% endif %}
+                            {% if canViewCredit %}
+                                <li><a class="nav-link" href="{{ path('admin.credit.due_payments.list') }}" data-testid="bo-nav-customer-due-payments">{{ 'Due payments'|trans }}</a></li>
                             {% endif %}
                             {% for fragment in hookFragments %}
                                 <li><a class="nav-link" href="{{ fragment.url }}"{% if fragment.id %} id="{{ fragment.id }}"{% endif %}>{{ fragment.title }}</a></li>

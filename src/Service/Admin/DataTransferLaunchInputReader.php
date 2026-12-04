@@ -78,6 +78,7 @@ final readonly class DataTransferLaunchInputReader
             $request->request->getBoolean('images'),
             $request->request->getBoolean('documents'),
             $rangeDate,
+            ExportFilters::clean($request->request->all('filters')),
         );
     }
 

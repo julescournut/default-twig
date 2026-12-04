@@ -31,6 +31,15 @@
 
                     {{ safe_hook('export.top', { id: export_id, type: 'page' }) }}
 
+                    {% if export_filters %}
+                        <div class="alert alert-info" data-testid="export-filters">
+                            {{ 'This export applies the filters of the screen it was opened from.'|trans }}
+                            {% for name, value in export_filters %}
+                                <input type="hidden" name="filters[{{ name }}]" value="{{ value }}">
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+
                     {% if use_range %}
                         <div class="row g-3 mb-3">
                             {% for field, label in {'range_date_start': 'Range date Start'|trans, 'range_date_end': 'Range date End'|trans} %}

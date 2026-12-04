@@ -38,6 +38,8 @@ final class FrameworkTranslationsScreenTest extends WebIntegrationTestCase
 
     private const string SAVE_URL = '/admin/configuration/translations/framework';
 
+    private const string UNLISTED_THEME = 'translations-screen-unlisted-theme';
+
     private AdminSessionInjector $injector;
 
     private FixtureFactory $factory;
@@ -82,6 +84,8 @@ final class FrameworkTranslationsScreenTest extends WebIntegrationTestCase
         foreach ($this->overlayBefore as $path => $content) {
             null === $content ? $filesystem->remove($path) : $filesystem->dumpFile($path, $content);
         }
+
+        $filesystem->remove($this->unlistedThemeDirectory());
 
         if (!$this->overlayDirectoryExisted && [] === glob($this->overlayDirectory().'/*')) {
             $filesystem->remove($this->overlayDirectory());
@@ -185,6 +189,34 @@ final class FrameworkTranslationsScreenTest extends WebIntegrationTestCase
         self::assertSame([], $this->overlay('fr_FR'));
     }
 
+    public function testATemplateTheSelectorDoesNotOfferGetsNoFrameworkEditor(): void
+    {
+        // A theme whose descriptor lacks <languages> is left out of the selector: the form could not
+        // post it back on save, and the Thelia editor cannot read its descriptor. Neither editor opens.
+        $filesystem = new Filesystem();
+        $filesystem->dumpFile($this->unlistedThemeDirectory().'/template.xml', <<<'XML'
+            <?xml version="1.0" encoding="UTF-8"?>
+            <template xmlns="http://thelia.net/schema/dic/template">
+                <descriptive locale="en"><title>Unlisted theme</title></descriptive>
+                <version>1.0.0</version>
+                <thelia>3.3.0</thelia>
+                <stability>prod</stability>
+            </template>
+            XML);
+        $filesystem->dumpFile($this->unlistedThemeDirectory().'/translations/messages.fr_FR.yaml', "Search: Chercher\n");
+
+        $crawler = $this->client->request('GET', self::SCREEN_URL, [
+            'item_to_translate' => 'fo',
+            'item_name' => self::UNLISTED_THEME,
+            'edit_language_id' => $this->languageId('fr_FR'),
+        ]);
+
+        self::assertSame(200, $this->client->getResponse()->getStatusCode());
+        self::assertNotContains(self::UNLISTED_THEME, $crawler->filter('option')->each(static fn (Crawler $option): string => (string) $option->attr('value')), 'The selector does not offer the theme.');
+        self::assertCount(0, $crawler->filter('[data-testid="framework-translations-table"]'), 'No framework editor for a theme the selector does not offer.');
+        self::assertCount(0, $crawler->filter('input[name="text[]"]'), 'No Thelia editor either.');
+    }
+
     public function testTheCoreIsStillTranslatedWithTheTheliaEditor(): void
     {
         $crawler = $this->client->request('GET', self::SCREEN_URL, ['item_to_translate' => 'co', 'edit_language_id' => $this->languageId('fr_FR')]);
@@ -263,6 +295,11 @@ final class FrameworkTranslationsScreenTest extends WebIntegrationTestCase
         self::assertSame(1, preg_match('/<meta name="bo-token" content="([^"]+)"/', $html, $matches), 'The page renders the back-office token.');
 
         return $matches[1];
+    }
+
+    private function unlistedThemeDirectory(): string
+    {
+        return $this->projectDir().'/templates/frontOffice/'.self::UNLISTED_THEME;
     }
 
     private function overlayDirectory(): string

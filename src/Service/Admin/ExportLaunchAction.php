@@ -67,7 +67,7 @@ final readonly class ExportLaunchAction
         @set_time_limit(0);
 
         try {
-            $job = $this->launcher->launch($export, $input->serializerId, $input->archiverId, $input->language, $input->includeImages, $input->includeDocuments, $input->rangeDate, $this->jobAccess->currentAdminId());
+            $job = $this->launcher->launch($export, $input->serializerId, $input->archiverId, $input->language, $input->includeImages, $input->includeDocuments, $input->rangeDate, $this->jobAccess->currentAdminId(), [] === $input->filters ? null : $input->filters);
         } catch (\Throwable $exception) {
             $this->flash->add($request, 'error', $this->translator->trans(JobFailureMessage::forAdministrator($exception)));
 

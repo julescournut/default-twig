@@ -18,10 +18,13 @@ use BackOfficeDefaultTwigBundle\Controller\Company\CompanyBuyerController;
 use BackOfficeDefaultTwigBundle\Controller\Company\CompanyController;
 use BackOfficeDefaultTwigBundle\Controller\Company\CompanyRoleController;
 use BackOfficeDefaultTwigBundle\Controller\Configuration\CustomerGroupController;
-use BackOfficeDefaultTwigBundle\Controller\OrderApproval\OrderApprovalController;
+use BackOfficeDefaultTwigBundle\Controller\Credit\CustomerAccountController;
+use BackOfficeDefaultTwigBundle\Controller\Credit\SettlementController;
+use BackOfficeDefaultTwigBundle\Controller\Credit\TradeTermsAssignmentController;
+use BackOfficeDefaultTwigBundle\Controller\Credit\TradeTermsController;
 use BackOfficeDefaultTwigBundle\Service\Admin\AdminFailureMessage;
 use BackOfficeDefaultTwigBundle\Service\Company\CompanyWriteGate;
-use BackOfficeDefaultTwigBundle\Service\OrderApproval\OrderApprovalDecisionGate;
+use BackOfficeDefaultTwigBundle\Service\Credit\CreditWriteGate;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Finder\Finder;
@@ -45,25 +48,25 @@ final class BackOfficeTranslationTest extends TestCase
 
     /** The texts each catalogue lacks, as measured when it was last changed. */
     private const KNOWN_GAPS = [
-        'ar_SA' => 2375,
-        'cs_CZ' => 2228,
-        'de_DE' => 2215,
-        'el_GR' => 2375,
-        'es_ES' => 2157,
-        'fa_IR' => 2375,
-        'he_IL' => 2375,
-        'hu_HU' => 2375,
-        'id_ID' => 2375,
-        'it_IT' => 2157,
-        'nl_NL' => 2228,
-        'pl_PL' => 2375,
-        'pt_BR' => 2375,
-        'pt_PT' => 2375,
-        'ru_RU' => 2228,
-        'sk_SK' => 2375,
-        'tr_TR' => 2375,
-        'uk_UA' => 2375,
-        'zh_CN' => 2375,
+        'ar_SA' => 2506,
+        'cs_CZ' => 2358,
+        'de_DE' => 2345,
+        'el_GR' => 2506,
+        'es_ES' => 2287,
+        'fa_IR' => 2506,
+        'he_IL' => 2506,
+        'hu_HU' => 2506,
+        'id_ID' => 2506,
+        'it_IT' => 2287,
+        'nl_NL' => 2358,
+        'pl_PL' => 2506,
+        'pt_BR' => 2506,
+        'pt_PT' => 2506,
+        'ru_RU' => 2358,
+        'sk_SK' => 2506,
+        'tr_TR' => 2506,
+        'uk_UA' => 2506,
+        'zh_CN' => 2506,
     ];
 
     #[DataProvider('catalogues')]
@@ -173,22 +176,42 @@ final class BackOfficeTranslationTest extends TestCase
     }
 
     /**
-     * The order approval screens: the names of the actions their controller passes to the gate,
-     * and the messages the gate shows once an action went through. French is complete; the other
-     * catalogues are counted by KNOWN_GAPS, as for every text.
+     * The credit screens (trade terms, customer account, settlements, due payments): the names of the
+     * actions their controllers pass to the gate, the messages the gate shows once an action went
+     * through, and the refusals worded from a variable, which the reading of the sources does not see.
+     * French is complete; the other catalogues are counted by KNOWN_GAPS, as for every text.
      */
-    public function testTheTextsOfTheOrderApprovalScreensNamedApartAreInFrench(): void
+    public function testTheTextsOfTheCreditScreensNamedApartAreInFrench(): void
     {
         self::assertSame([], self::missingFrom('fr_FR', [
-            OrderApprovalDecisionGate::GENERIC_FAILURE,
-            OrderApprovalController::ACCEPT_LABEL,
-            OrderApprovalController::REJECT_LABEL,
-            OrderApprovalController::EXTEND_LABEL,
-            OrderApprovalController::CLOSE_LABEL,
-            'Approval request accepted.',
-            'Approval request rejected.',
-            'Approval request extended.',
-            'Approval request closed.',
+            CreditWriteGate::GENERIC_FAILURE,
+            TradeTermsController::CREATION_LABEL,
+            TradeTermsController::UPDATE_LABEL,
+            TradeTermsController::DELETION_LABEL,
+            TradeTermsAssignmentController::GROUPS_LABEL,
+            TradeTermsAssignmentController::CUSTOMER_LABEL,
+            TradeTermsAssignmentController::COMPANY_LABEL,
+            TradeTermsAssignmentController::REMOVAL_LABEL,
+            CustomerAccountController::BLOCK_LABEL,
+            CustomerAccountController::UNBLOCK_LABEL,
+            CustomerAccountController::OVERRIDE_LABEL,
+            CustomerAccountController::REVOKE_LABEL,
+            'Account blocked.',
+            'Account unblocked.',
+            'One-off overrun allowed.',
+            'One-off overrun revoked.',
+            SettlementController::RECORD_LABEL,
+            SettlementController::CANCEL_LABEL,
+            SettlementController::CHANGE_LABEL,
+            'Settlement entered.',
+            'Settlement cancelled.',
+            'Settlement changed.',
+            'Trade terms created.',
+            'Trade terms saved.',
+            'Trade terms deleted.',
+            'Company added.',
+            'The credit limit is an amount, zero or more.',
+            'The free delivery threshold is an amount, zero or more.',
         ]));
     }
 

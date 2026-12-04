@@ -379,6 +379,16 @@ the entry to `translations/backoffice.<locale>.*`: on `/admin`, the back office 
 over `messages`. Code that asks the framework translator for a back office text outside `/admin`
 names the domain: `$translator->trans('...', [], 'backoffice')`.
 
+### Translations screen
+
+For a front office, back office, e-mail or PDF theme that ships a `translations/` directory,
+`/admin/configuration/translations` edits the theme's framework catalogues: each message with the
+wording of every theme of the chain and the shop's own translation, saved to
+`local/I18n/symfony/` (or, in debug, to the project's own theme). The core, the modules and the
+Smarty themes keep the Thelia editor. How it works, its limits and its tests:
+[`docs/shop-translations.md`](https://github.com/thelia/thelia/blob/main/docs/shop-translations.md)
+in the core.
+
 ## License
 
 LGPL-3.0+, same as Thelia core.

@@ -1,0 +1,146 @@
+{% extends '@BackOfficeDefaultTwig/base.html.twig' %}
+
+{% block title %}{{ 'Due payments'|trans }}{% endblock %}
+{% block body_testid %}due-payments{% endblock %}
+
+{% block breadcrumb %}
+    <nav aria-label="breadcrumb" class="mb-3">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="{{ path('admin.home') }}">{{ 'Home'|trans }}</a></li>
+            <li class="breadcrumb-item active" aria-current="page">{{ 'Due payments'|trans }}</li>
+        </ol>
+    </nav>
+{% endblock %}
+
+{% block content %}
+    <div class="container-fluid" data-testid="due-payments-page">
+        <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-3">
+            <h1 class="h3 mb-0">{{ 'Due payments'|trans }}</h1>
+            {% if export_url %}
+                <a href="{{ export_url }}" class="btn btn-outline-primary" data-testid="due-payments-export"><i class="bi bi-download" aria-hidden="true"></i> {{ 'Export'|trans }}</a>
+            {% endif %}
+        </div>
+
+        <p class="text-muted">{{ 'The orders paid on account that are not settled yet, the oldest due date first. An order with no due date is not invoiced yet and counts as not due.'|trans }}</p>
+
+        <form method="get" action="{{ path('admin.credit.due_payments.list') }}" class="row g-2 mb-3" data-testid="due-payments-filters">
+            {% if route_params.customer_id is defined %}<input type="hidden" name="customer_id" value="{{ route_params.customer_id }}">{% endif %}
+            {% if route_params.company_id is defined %}<input type="hidden" name="company_id" value="{{ route_params.company_id }}">{% endif %}
+            <div class="col-md-4">
+                <label class="form-label" for="due-payments-bracket">{{ 'Lateness'|trans }}</label>
+                <select name="bracket" id="due-payments-bracket" class="form-select" data-testid="due-payments-bracket">
+                    <option value="">{{ 'All'|trans }}</option>
+                    {% for value, label in brackets %}
+                        <option value="{{ value }}"{% if bracket == value %} selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2 d-flex align-items-end">
+                <button type="submit" class="btn btn-outline-primary w-100">{{ 'Filter'|trans }}</button>
+            </div>
+            <div class="col-md-6 d-flex align-items-end gap-2 flex-wrap">
+                {% if customer %}
+                    <span class="badge text-bg-light border" data-testid="due-payments-customer-filter">{{ 'Customer'|trans }}: {{ customer }}
+                        <a href="{{ path('admin.credit.due_payments.list', route_params|filter((value, key) => key != 'customer_id')) }}" class="ms-1" aria-label="{{ 'Clear the customer filter'|trans }}"><i class="bi bi-x-lg" aria-hidden="true"></i></a>
+                    </span>
+                {% endif %}
+                {% if company %}
+                    <span class="badge text-bg-light border" data-testid="due-payments-company-filter">{{ 'Company'|trans }}: {{ company }}
+                        <a href="{{ path('admin.credit.due_payments.list', route_params|filter((value, key) => key != 'company_id')) }}" class="ms-1" aria-label="{{ 'Clear the company filter'|trans }}"><i class="bi bi-x-lg" aria-hidden="true"></i></a>
+                    </span>
+                {% endif %}
+            </div>
+        </form>
+
+        <div class="row g-3 mb-3">
+            {% for kind in ['customer', 'company'] %}
+                {% set can_pick = kind == 'customer' ? can_pick_customers : can_pick_companies %}
+                {% if can_pick %}
+                    {% set term = kind == 'customer' ? customer_search : company_search %}
+                    {% set too_short = kind == 'customer' ? customer_search_too_short : company_search_too_short %}
+                    {% set results = kind == 'customer' ? customer_results : company_results %}
+                    <div class="col-md-6" data-testid="due-payments-{{ kind }}-picker">
+                        <form method="get" action="{{ path('admin.credit.due_payments.list') }}" class="row g-2 align-items-end" data-testid="due-payments-{{ kind }}-search">
+                            {% for key, value in route_params %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+                            <div class="col-8">
+                                <label class="form-label" for="due-payments-{{ kind }}-search-input">{{ kind == 'customer' ? 'Find a customer (name, e-mail or reference)'|trans : 'Find a company (name or SIRET)'|trans }}</label>
+                                <input type="search" id="due-payments-{{ kind }}-search-input" name="{{ kind }}_search" class="form-control" value="{{ term }}" minlength="{{ search_minimum }}" autocomplete="off">
+                            </div>
+                            <div class="col-4"><button type="submit" class="btn btn-outline-secondary w-100">{{ 'Search'|trans }}</button></div>
+                        </form>
+                        {% if too_short %}
+                            <p class="text-warning small mt-2">{{ 'Type at least %minimum% characters.'|trans({'%minimum%': search_minimum}) }}</p>
+                        {% elseif term != '' %}
+                            <ul class="list-group mt-2" data-testid="due-payments-{{ kind }}-results">
+                                {% for found in results %}
+                                    <li class="list-group-item">
+                                        <a href="{{ path('admin.credit.due_payments.list', route_params|merge({ (kind ~ '_id'): found.id, page: null })|filter(value => value is not null)) }}" data-testid="due-payments-{{ kind }}-pick-{{ found.id }}">{{ kind == 'customer' ? found.label : found.name }}</a>
+                                    </li>
+                                {% else %}
+                                    <li class="list-group-item text-muted">{{ kind == 'customer' ? 'No customer matches.'|trans : 'No company matches.'|trans }}</li>
+                                {% endfor %}
+                            </ul>
+                        {% endif %}
+                    </div>
+                {% endif %}
+            {% endfor %}
+        </div>
+
+        <p class="text-body-secondary" data-testid="due-payments-summary">
+            {{ '%count% order(s) to settle'|trans({'%count%': total}) }},
+            <strong dir="ltr" data-testid="due-payments-remaining">{{ remaining_total }}</strong>
+            <span class="small">({{ 'in the currency of the shop, as the outstanding counts it'|trans }})</span>
+        </p>
+
+        <div class="card" data-testid="due-payments-table-card">
+            <div class="card-body">
+                {% if rows %}
+                    <div class="table-responsive">
+                        <table class="table table-sm align-middle mb-0" data-testid="due-payments-table">
+                            <thead>
+                                <tr>
+                                    <th scope="col">{{ 'Reference'|trans }}</th>
+                                    <th scope="col">{{ 'Customer'|trans }}</th>
+                                    <th scope="col">{{ 'Company'|trans }}</th>
+                                    <th scope="col">{{ 'Date'|trans }}</th>
+                                    <th scope="col">{{ 'Due date'|trans }}</th>
+                                    <th scope="col" class="text-end">{{ 'Total'|trans }}</th>
+                                    <th scope="col" class="text-end">{{ 'Settled'|trans }}</th>
+                                    <th scope="col" class="text-end">{{ 'Balance'|trans }}</th>
+                                    <th scope="col" class="text-end">{{ 'Days late'|trans }}</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for row in rows %}
+                                    <tr data-testid="due-payment-{{ row.id }}">
+                                        <td><a href="{{ row.url }}">{{ row.ref }}</a></td>
+                                        <td><a href="{{ row.accountUrl }}">{{ row.customer }}</a></td>
+                                        <td>{{ row.company ?? '-' }}</td>
+                                        <td>{{ row.orderedAt ? row.orderedAt|format_date('short') : '-' }}</td>
+                                        <td>{{ row.dueDate ? row.dueDate|format_date('short') : '-' }}</td>
+                                        <td class="text-end" dir="ltr">{{ row.total }}</td>
+                                        <td class="text-end" dir="ltr">{{ row.settled }}</td>
+                                        <td class="text-end" dir="ltr" data-testid="due-payment-balance">{{ row.balance }}</td>
+                                        <td class="text-end">{% if row.daysOverdue > 0 %}<span class="badge text-bg-danger" data-testid="due-payment-late">{{ row.daysOverdue }}</span>{% else %}-{% endif %}</td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    <p class="text-muted mb-0" data-testid="due-payments-empty">{{ 'No order matches: nothing is waiting to be settled.'|trans }}</p>
+                {% endif %}
+                {% if last_page > 1 %}
+                    {{ component('BoPagination', {
+                        route: 'admin.credit.due_payments.list',
+                        currentPage: current_page,
+                        lastPage: last_page,
+                        routeParams: route_params,
+                        ariaLabel: 'Due payments pagination'|trans,
+                        testid: 'due-payments-pagination',
+                    }) }}
+                {% endif %}
+            </div>
+        </div>
+    </div>
+{% endblock %}

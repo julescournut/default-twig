@@ -19,6 +19,7 @@ use BackOfficeDefaultTwigBundle\Service\Admin\AdminAccessChecker;
 use BackOfficeDefaultTwigBundle\Service\Admin\AdminFlash;
 use BackOfficeDefaultTwigBundle\Service\Admin\AdminFormErrorRenderer;
 use BackOfficeDefaultTwigBundle\Service\Admin\AdminLogger;
+use BackOfficeDefaultTwigBundle\Service\Admin\ExportAccess;
 use BackOfficeDefaultTwigBundle\Service\Reporting\ReportSchedulingPanel;
 use BackOfficeDefaultTwigBundle\Service\Reporting\ScheduledReportChoices;
 use BackOfficeDefaultTwigBundle\Service\Reporting\ScheduledReportLabels;
@@ -78,6 +79,7 @@ final class ScheduledReportController
         private readonly ReportSchedulingPanel $scheduling,
         private readonly ScheduledReportChoices $choices,
         private readonly ScheduledReportLabels $labels,
+        private readonly ExportAccess $exportAccess,
         // Null on a core that predates the scheduled reports: the class is not there to autowire.
         private readonly ?ImmediateReportSender $sender = null,
     ) {
@@ -155,6 +157,10 @@ final class ScheduledReportController
             return new RedirectResponse($this->urls->generate(self::LIST_ROUTE));
         }
 
+        if ($denied = $this->exportDenied($mailing)) {
+            return $denied;
+        }
+
         return $this->render($request, $mailing, $this->form($request, $this->dataOf($mailing)));
     }
 
@@ -171,6 +177,10 @@ final class ScheduledReportController
 
         if (null === $mailing) {
             return new RedirectResponse($this->urls->generate(self::LIST_ROUTE));
+        }
+
+        if ($denied = $this->exportDenied($mailing)) {
+            return $denied;
         }
 
         return $this->submit($request, $mailing);
@@ -190,6 +200,10 @@ final class ScheduledReportController
 
         if (null === $mailing || !$this->tokenIsValid($request)) {
             return $back;
+        }
+
+        if ($denied = $this->exportDenied($mailing)) {
+            return $denied;
         }
 
         $mailing->setEnabled($mailing->getEnabled() ? 0 : 1)->save();
@@ -238,6 +252,10 @@ final class ScheduledReportController
 
         if (null === $mailing || null === $this->sender || !$this->tokenIsValid($request)) {
             return $back;
+        }
+
+        if ($denied = $this->exportDenied($mailing)) {
+            return $denied;
         }
 
         try {
@@ -441,6 +459,17 @@ final class ScheduledReportController
                 new RowAction(kind: 'delete', label: $this->translator->trans('Delete'), modalTarget: '#scheduled-report-delete-modal', grantedAttribute: AccessManager::DELETE, grantedSubject: self::RESOURCE, dataAttributes: ['report-id' => $id, 'report-label' => (string) $mailing->getTitle()]),
             ],
         ];
+    }
+
+    /**
+     * The refusal an administrator gets for a report of an export of a resource they do not hold:
+     * opening, changing, switching on or sending it is running that export.
+     */
+    private function exportDenied(ReportMailing $mailing): ?Response
+    {
+        $export = ExportQuery::create()->findOneByRef((string) $mailing->getExportRef());
+
+        return null === $export ? null : $this->exportAccess->check($export);
     }
 
     private function tokenIsValid(Request $request): bool
