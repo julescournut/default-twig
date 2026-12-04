@@ -112,6 +112,9 @@ final readonly class CreditAccountContext
             'orders_last_page' => $orders->lastPage,
             'settlements' => array_map(fn (array $row): array => $row + [
                 'amountText' => $this->money->format($row['amount'], $locale, $currencies[$row['currencyId']] ?? $shopCode),
+                'amountPlain' => CreditMoney::plain($row['amount']),
+                'replacesAmountText' => null === $row['replacesAmount'] ? null : $this->money->format($row['replacesAmount'], $locale, $currencies[$row['currencyId']] ?? $shopCode),
+                'replacedByAmountText' => null === $row['replacedByAmount'] ? null : $this->money->format($row['replacedByAmount'], $locale, $currencies[$row['currencyId']] ?? $shopCode),
                 'orderUrl' => $orderUrl($row['orderId']),
             ], $history['rows']),
             'settlements_total' => $history['total'],

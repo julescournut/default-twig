@@ -63,6 +63,9 @@ final readonly class OrderSettlementContext
             'can_update' => $this->access->can(CreditWriteGate::RESOURCE, AccessManager::UPDATE),
             'settlements' => array_map(fn (array $row): array => $row + [
                 'amountText' => $this->money->format($row['amount'], $locale, $code),
+                'amountPlain' => CreditMoney::plain($row['amount']),
+                'replacesAmountText' => null === $row['replacesAmount'] ? null : $this->money->format($row['replacesAmount'], $locale, $code),
+                'replacedByAmountText' => null === $row['replacedByAmount'] ? null : $this->money->format($row['replacedByAmount'], $locale, $code),
                 'orderUrl' => $this->urls->generate('admin.order.update.view', ['order_id' => $orderId]),
             ], $this->settlements->ofOrder($orderId)),
             'today' => new \DateTimeImmutable('today'),

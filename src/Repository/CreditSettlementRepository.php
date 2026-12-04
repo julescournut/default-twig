@@ -22,7 +22,8 @@ use Thelia\Model\OrderSettlementQuery;
 
 /**
  * The settlements entered on the orders, read for the screens: the history of a customer a page at a
- * time, the settlements of an order. A settlement is never deleted: a cancelled one stays in the list.
+ * time, the settlements of an order. A settlement is never deleted: a cancelled one stays in the list,
+ * and one that was changed keeps the link to the settlement that replaced it.
  */
 final readonly class CreditSettlementRepository
 {
@@ -63,8 +64,10 @@ final readonly class CreditSettlementRepository
      */
     private function rows(iterable $settlements): array
     {
-        $orderIds = $adminIds = [];
+        $orderIds = $adminIds = $settlementIds = $replacedIds = [];
         foreach ($settlements as $settlement) {
+            $settlementIds[] = (int) $settlement->getId();
+            null !== $settlement->getReplacesSettlementId() && $replacedIds[] = (int) $settlement->getReplacesSettlementId();
             $orderIds[] = (int) $settlement->getOrderId();
             null !== $settlement->getCancelledByAdminId() && $adminIds[] = (int) $settlement->getCancelledByAdminId();
         }
@@ -79,6 +82,20 @@ final readonly class CreditSettlementRepository
         if ([] !== $adminIds) {
             foreach (AdminQuery::create()->filterById(array_values(array_unique($adminIds)), Criteria::IN)->select(['Id', 'Login'])->find() as $admin) {
                 $logins[(int) $admin['Id']] = (string) $admin['Login'];
+            }
+        }
+
+        // What a changed settlement held (the value before the change) and what took its place.
+        $replacedAmounts = [];
+        if ([] !== $replacedIds) {
+            foreach (OrderSettlementQuery::create()->filterById(array_values(array_unique($replacedIds)), Criteria::IN)->select(['Id', 'Amount'])->find() as $replaced) {
+                $replacedAmounts[(int) $replaced['Id']] = (string) $replaced['Amount'];
+            }
+        }
+        $replacements = [];
+        if ([] !== $settlementIds) {
+            foreach (OrderSettlementQuery::create()->filterByReplacesSettlementId($settlementIds, Criteria::IN)->select(['ReplacesSettlementId', 'Amount'])->find() as $replacement) {
+                $replacements[(int) $replacement['ReplacesSettlementId']] = (string) $replacement['Amount'];
             }
         }
 
@@ -100,6 +117,8 @@ final readonly class CreditSettlementRepository
                 'cancelledAt' => $settlement->getCancelledAt(),
                 'cancelledBy' => null === $cancelledBy ? null : ($logins[(int) $cancelledBy] ?? '#'.$cancelledBy),
                 'cancelReason' => $settlement->getCancelReason(),
+                'replacesAmount' => null === $settlement->getReplacesSettlementId() ? null : ($replacedAmounts[(int) $settlement->getReplacesSettlementId()] ?? null),
+                'replacedByAmount' => $replacements[(int) $settlement->getId()] ?? null,
             ];
         }
 
