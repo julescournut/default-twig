@@ -259,7 +259,7 @@
                                         <span class="badge text-bg-secondary">{{ 'System'|trans }}</span>
                                     {% endif %}
                                 </td>
-                                <td>{{ event.comment }}</td>
+                                <td>{{ event.action == 'extended' and event.comment ? event.comment|format_datetime('medium', 'short') : event.comment }}</td>
                             </tr>
                         {% endfor %}
                     </tbody>
