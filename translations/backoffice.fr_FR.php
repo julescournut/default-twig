@@ -4421,6 +4421,7 @@ return [
     'Change the settlement' => 'Modifier le règlement',
     'Replaces the settlement of %amount%' => 'Remplace le règlement de %amount%',
     'Replaced by the settlement of %amount%' => 'Remplacé par le règlement de %amount%',
+    'This export applies the filters of the screen it was opened from.' => 'Cet export applique les filtres de l\'écran d\'où il a été ouvert.',
     'Due payments' => 'Échéancier',
     'The orders paid on account that are not settled yet, the oldest due date first. An order with no due date is not invoiced yet and counts as not due.' => 'Les commandes payées sur compte et pas encore soldées, de l\'échéance la plus ancienne à la plus récente. Une commande sans échéance n\'est pas encore facturée et compte comme non échue.',
     'Lateness' => 'Retard',

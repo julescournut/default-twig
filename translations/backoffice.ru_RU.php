@@ -461,6 +461,7 @@ return [
     'Do compress' => 'Сжать',
     'Do not use a product template' => 'Не использовать шаблон товара',
     'Do this export' => 'Сделать этот экспорт',
+    'This export applies the filters of the screen it was opened from.' => 'Этот экспорт применяет фильтры экрана, с которого он был открыт.',
     'Do you really want to cancel this order?' => 'Вы действительно хотите отменить этот заказ?',
     'Do you really want to delete this administrator?' => 'Вы действительно хотите удалить этого администратора?',
     'Do you really want to delete this attribute?' => 'Вы действительно хотите удалить этот атрибут?',

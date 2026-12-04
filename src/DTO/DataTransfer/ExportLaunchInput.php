@@ -23,6 +23,7 @@ final readonly class ExportLaunchInput
 {
     /**
      * @param array{start: array<mixed>|\DateTimeImmutable, end: array<mixed>|\DateTimeImmutable}|null $rangeDate as the form sends it: a year and a month, or exact days
+     * @param array<string, string> $filters the filters of the screen the export was opened from, empty for none
      */
     public function __construct(
         public Lang $language,
@@ -31,6 +32,7 @@ final readonly class ExportLaunchInput
         public bool $includeImages,
         public bool $includeDocuments,
         public ?array $rangeDate,
+        public array $filters = [],
     ) {
     }
 }

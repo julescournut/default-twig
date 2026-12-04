@@ -76,6 +76,12 @@ final readonly class DuePaymentsContext
             'company_id' => $filter->companyId,
             'bracket' => $bracket?->value,
         ], static fn (mixed $value): bool => null !== $value);
+        // The export takes the very filters the screen applies: what the administrator may not pick is not carried.
+        $exportFilters = array_filter([
+            DuePaymentsExport::FILTER_CUSTOMER => $filter->customerId,
+            DuePaymentsExport::FILTER_COMPANY => $filter->companyId,
+            DuePaymentsExport::FILTER_BRACKET => $bracket?->value,
+        ], static fn (mixed $value): bool => null !== $value);
 
         $export = ExportQuery::create()->filterByHandleClass(DuePaymentsExport::class)->findOne();
 
@@ -120,7 +126,7 @@ final readonly class DuePaymentsContext
             'company_search' => $companyTerm,
             'company_search_too_short' => '' !== $companyTerm && !BoundedSearch::accepts($companyTerm),
             'company_results' => BoundedSearch::accepts($companyTerm) ? $this->companies->searchByName($companyTerm) : [],
-            'export_url' => null !== $export && $this->access->canView(AdminResources::EXPORT) ? $this->urls->generate('export.view', ['id' => $export->getId()]) : null,
+            'export_url' => null !== $export && $this->access->canView(AdminResources::EXPORT) ? $this->urls->generate('export.view', ['id' => $export->getId()] + ([] === $exportFilters ? [] : ['filters' => $exportFilters])) : null,
         ];
     }
 }
