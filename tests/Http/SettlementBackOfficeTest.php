@@ -215,6 +215,69 @@ final class SettlementBackOfficeTest extends WebIntegrationTestCase
         self::assertSame('entered twice', OrderSettlementQuery::create()->findPk($settlement->getId())->getCancelReason(), 'A second cancellation changes nothing.');
     }
 
+    public function testASettlementIsChangedWithItsReasonAndTheHistoryKeepsTheOldValue(): void
+    {
+        [$customer, $order] = $this->customerWithOrder('800');
+        $token = $this->sessionToken($order);
+        $this->client->request('POST', $this->recordUrl($order), ['_token' => $token, 'amount' => '300', 'paid_at' => $this->today(), 'method' => 'Cheque', 'reference' => 'CHQ-1']);
+        $original = OrderSettlementQuery::create()->filterByOrderId($order->getId())->findOne();
+        $replaceUrl = '/admin/credit/settlements/'.$original->getId().'/replace';
+        $payload = ['_token' => $token, 'amount' => '350,50', 'paid_at' => $this->today(), 'method' => 'Bank transfer', 'reference' => 'VIR-7', 'note' => 'right amount'];
+
+        $this->client->request('POST', $replaceUrl, ['reason' => '   '] + $payload);
+        OrderSettlementTableMap::clearInstancePool();
+        self::assertNull(OrderSettlementQuery::create()->findPk($original->getId())->getCancelledAt(), 'A change needs its reason.');
+        self::assertSame(1, OrderSettlementQuery::create()->filterByOrderId($order->getId())->count());
+
+        $this->client->request('POST', $replaceUrl, ['reason' => 'typed the wrong amount'] + $payload);
+        self::assertTrue($this->client->getResponse()->isRedirect('/admin/order/update/'.$order->getId()));
+
+        OrderSettlementTableMap::clearInstancePool();
+        $old = OrderSettlementQuery::create()->findPk($original->getId());
+        self::assertSame('300.000000', $old->getAmount(), 'The old value is kept.');
+        self::assertNotNull($old->getCancelledAt());
+        self::assertSame('typed the wrong amount', $old->getCancelReason());
+        self::assertSame($this->admin->getId(), $old->getCancelledByAdminId());
+        $new = OrderSettlementQuery::create()->filterByReplacesSettlementId($original->getId())->findOne();
+        self::assertNotNull($new, 'The new settlement is linked to the old one.');
+        self::assertSame('350.500000', $new->getAmount());
+        self::assertSame('Bank transfer', $new->getMethod());
+        self::assertSame('VIR-7', $new->getReference());
+        self::assertSame($this->admin->getLogin(), $new->getAdminLogin());
+        self::assertSame('449.500000', $this->outstanding($customer), 'The outstanding follows the new amount.');
+
+        $crawler = $this->client->request('GET', '/admin/order/update/'.$order->getId());
+        self::assertCount(1, $crawler->filter('[data-testid="settlement-'.$original->getId().'"][data-cancelled="1"] [data-testid="settlement-replaced-by"]'), 'The old line says what replaced it.');
+        self::assertStringContainsString('typed the wrong amount', $crawler->filter('[data-testid="settlement-'.$original->getId().'"] [data-testid="settlement-cancel-reason"]')->text());
+        self::assertCount(1, $crawler->filter('[data-testid="settlement-'.$new->getId().'"] [data-testid="settlement-replaces"]'), 'The new line says what it replaces.');
+        self::assertCount(0, $crawler->filter('[data-testid="settlement-'.$original->getId().'-edit-open"]'), 'A changed settlement is not changed again.');
+        self::assertCount(1, $crawler->filter('[data-testid="settlement-'.$new->getId().'-edit-open"]'));
+
+        $account = $this->client->request('GET', '/admin/customer/'.$customer->getId().'/account');
+        self::assertCount(1, $account->filter('[data-testid="account-settlements"] [data-testid="settlement-'.$original->getId().'"] [data-testid="settlement-replaced-by"]'), 'The history of the account shows the change.');
+
+        $logged = AdminLogQuery::create()->filterByResource(AdminResources::CUSTOMER_CREDIT)->filterByMessage('%replaced by settlement '.$new->getId().'%', Criteria::LIKE)->findOne();
+        self::assertNotNull($logged, 'The change is in the administration log.');
+        self::assertSame($this->admin->getLogin(), $logged->getAdminLogin());
+        self::assertStringContainsString('typed the wrong amount', (string) $logged->getMessage());
+    }
+
+    public function testASettlementAboveTheBalanceIsNotChangedInto(): void
+    {
+        [, $order] = $this->customerWithOrder('800');
+        $token = $this->sessionToken($order);
+        $this->client->request('POST', $this->recordUrl($order), ['_token' => $token, 'amount' => '300', 'paid_at' => $this->today(), 'method' => 'Cheque']);
+        $original = OrderSettlementQuery::create()->filterByOrderId($order->getId())->findOne();
+
+        $this->client->request('POST', '/admin/credit/settlements/'.$original->getId().'/replace', ['_token' => $token, 'reason' => 'oops', 'amount' => '800.01', 'paid_at' => $this->today(), 'method' => 'Cheque']);
+        $crawler = $this->client->followRedirect();
+
+        OrderSettlementTableMap::clearInstancePool();
+        self::assertNull(OrderSettlementQuery::create()->findPk($original->getId())->getCancelledAt());
+        self::assertSame(1, OrderSettlementQuery::create()->filterByOrderId($order->getId())->count());
+        self::assertStringContainsString('exceeds what is left to settle', $crawler->filter('.alert-danger')->text());
+    }
+
     public function testEveryFinancialWriteIsInTheAdminLogWithItsAuthor(): void
     {
         [, $order] = $this->customerWithOrder('800');
@@ -260,6 +323,7 @@ final class SettlementBackOfficeTest extends WebIntegrationTestCase
         $writes = [
             ['POST', $this->recordUrl($order), ['_token' => $token, 'amount' => '50', 'paid_at' => $this->today(), 'method' => 'Cheque']],
             ['POST', '/admin/credit/settlements/'.$settlement->getId().'/cancel', ['_token' => $token, 'reason' => 'no']],
+            ['POST', '/admin/credit/settlements/'.$settlement->getId().'/replace', ['_token' => $token, 'reason' => 'no', 'amount' => '60', 'paid_at' => $this->today(), 'method' => 'Cheque']],
         ];
 
         foreach ([
@@ -278,6 +342,7 @@ final class SettlementBackOfficeTest extends WebIntegrationTestCase
         self::assertSame(1, OrderSettlementQuery::create()->filterByOrderId($order->getId())->count(), 'Nothing was entered.');
         OrderSettlementTableMap::clearInstancePool();
         self::assertNull(OrderSettlementQuery::create()->findPk($settlement->getId())->getCancelledAt(), 'Nothing was cancelled.');
+        self::assertSame(0, OrderSettlementQuery::create()->filterByReplacesSettlementId($settlement->getId())->count(), 'Nothing was replaced.');
 
         // The sheet of the order shows the block to the right to view and the forms to the right to update only.
         $viewer = $this->factory->restrictedAdmin([AdminResources::CUSTOMER_CREDIT => [AccessManager::VIEW], AdminResources::ORDER => [AccessManager::VIEW]]);
@@ -287,6 +352,7 @@ final class SettlementBackOfficeTest extends WebIntegrationTestCase
         self::assertCount(1, $crawler->filter('[data-testid="order-settlements"]'));
         self::assertCount(0, $crawler->filter('[data-testid="order-settle-form"]'));
         self::assertCount(0, $crawler->filter('[data-testid="settlement-'.$settlement->getId().'-cancel-open"]'));
+        self::assertCount(0, $crawler->filter('[data-testid="settlement-'.$settlement->getId().'-edit-open"]'));
 
         $blind = $this->factory->restrictedAdmin([AdminResources::ORDER => [AccessManager::VIEW]]);
         $blind->eraseCredentials();
@@ -306,6 +372,7 @@ final class SettlementBackOfficeTest extends WebIntegrationTestCase
         $writes = [
             $this->recordUrl($order) => ['amount' => '50', 'paid_at' => $this->today(), 'method' => 'Cheque'],
             '/admin/credit/settlements/'.$settlement->getId().'/cancel' => ['reason' => 'forged'],
+            '/admin/credit/settlements/'.$settlement->getId().'/replace' => ['reason' => 'forged', 'amount' => '60', 'paid_at' => $this->today(), 'method' => 'Cheque'],
         ];
 
         foreach ($writes as $url => $payload) {
@@ -322,7 +389,7 @@ final class SettlementBackOfficeTest extends WebIntegrationTestCase
     public function testAWriteAnsweredToAGetIsNotAServerError(): void
     {
         [, $order] = $this->customerWithOrder('800');
-        foreach ([$this->recordUrl($order), '/admin/credit/settlements/1/cancel'] as $url) {
+        foreach ([$this->recordUrl($order), '/admin/credit/settlements/1/cancel', '/admin/credit/settlements/1/replace'] as $url) {
             $this->client->request('GET', $url);
             self::assertLessThan(500, $this->client->getResponse()->getStatusCode(), 'GET '.$url);
         }
