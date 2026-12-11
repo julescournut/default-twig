@@ -20,6 +20,7 @@ use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 use Thelia\Core\Security\AccessManager;
 use Thelia\Core\Security\Resource\AdminResources;
 use Thelia\Domain\DataTransfer\Export\Type\ImpersonationLogExport;
+use Thelia\Domain\Sales\Service\PortfolioResolver;
 use Thelia\Model\Admin;
 use Thelia\Model\AdminLogQuery;
 use Thelia\Model\ConfigQuery;
@@ -137,6 +138,28 @@ final class ImpersonationLogBackOfficeTest extends WebIntegrationTestCase
         self::assertCount(1, $crawler->filter('[data-testid="impersonation-log-customer-pick-'.$first->getId().'"]'), 'A customer is found by a bounded search.');
         $crawler = $this->client->request('GET', self::URL.'?customer_search=Qu');
         self::assertCount(0, $crawler->filter('[data-testid="impersonation-log-customer-results"]'), 'A term that is too short finds nothing.');
+    }
+
+    public function testASalesRepReadsTheirOwnImpersonationsOnly(): void
+    {
+        $customer = $this->customer('Alba', 'Quillfeather');
+        $this->log($this->rep, $customer, '2026-03-01 10:00:00');
+        $this->log($this->otherRep, $customer, '2026-03-02 10:00:00');
+        $rep = $this->factory->restrictedAdmin([AdminResources::CUSTOMER_IMPERSONATION_LOG => [AccessManager::VIEW]]);
+        $rep->setIsSalesRep(1)->save($this->getPropelConnection());
+        $this->log($rep, $customer, '2026-03-03 10:00:00');
+        $this->getService(PortfolioResolver::class)->reset();
+        $this->loginAs($rep);
+
+        foreach (['', '?admin_id='.$this->otherRep->getId()] as $query) {
+            $crawler = $this->client->request('GET', self::URL.$query);
+
+            self::assertSame(200, $this->client->getResponse()->getStatusCode());
+            // A line of the log links its customer; the empty table has a single line with no link.
+            $rows = $crawler->filter('[data-testid="impersonation-log-page"] tbody tr a[data-testid="bo-customer-name-link"]');
+            self::assertCount('' === $query ? 1 : 0, $rows, $query.': the lines of the other administrators are not theirs to read.');
+            self::assertStringNotContainsString($this->otherRep->getLogin(), $crawler->filter('main')->html(), $query.': not even in the choice of administrators.');
+        }
     }
 
     public function testTheListIsPaginatedInTheDatabase(): void

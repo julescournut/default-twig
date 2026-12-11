@@ -17,19 +17,25 @@ namespace BackOfficeDefaultTwigBundle\Repository;
 use BackOfficeDefaultTwigBundle\Service\ImpersonationLog\ImpersonationLogFilters;
 use Propel\Runtime\ActiveQuery\Criteria;
 use Propel\Runtime\Util\PropelModelPager;
+use Thelia\Domain\Sales\Service\PortfolioResolver;
 use Thelia\Model\CustomerQuery;
 use Thelia\Model\ImpersonationLog;
 use Thelia\Model\ImpersonationLogQuery;
 
 /**
  * Reads the impersonation log for its screen: a page at a time, the latest start first, and what
- * is needed to name the customers and the administrators of a page.
+ * is needed to name the customers and the administrators of a page. A sales representative reads
+ * their own impersonations only, whatever the filters ask.
  */
 final readonly class ImpersonationLogRepository
 {
     public const PER_PAGE = 25;
 
     private const ADMIN_CHOICES_LIMIT = 200;
+
+    public function __construct(private PortfolioResolver $portfolio)
+    {
+    }
 
     /**
      * @return array{rows: list<ImpersonationLog>, total: int, current_page: int, last_page: int}
@@ -58,7 +64,7 @@ final readonly class ImpersonationLogRepository
 
     private function pager(ImpersonationLogFilters $filters, int $page): PropelModelPager
     {
-        return $filters->applyTo(ImpersonationLogQuery::create())
+        return $this->scoped($filters->applyTo(ImpersonationLogQuery::create()))
             ->orderByStartedAt(Criteria::DESC)
             ->orderById(Criteria::DESC)
             ->paginate($page, self::PER_PAGE);
@@ -71,7 +77,7 @@ final readonly class ImpersonationLogRepository
      */
     public function administrators(): array
     {
-        $rows = ImpersonationLogQuery::create()
+        $rows = $this->scoped(ImpersonationLogQuery::create())
             ->select(['AdminId', 'AdminLogin'])
             ->distinct()
             ->orderByAdminLogin()
@@ -115,5 +121,12 @@ final readonly class ImpersonationLogRepository
         }
 
         return $customers;
+    }
+
+    private function scoped(ImpersonationLogQuery $query): ImpersonationLogQuery
+    {
+        $this->portfolio->restrictImpersonationLog($query);
+
+        return $query;
     }
 }
