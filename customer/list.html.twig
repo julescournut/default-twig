@@ -382,6 +382,25 @@
                         </div>
                     {% endif %}
 
+                    {% if filters.sales_rep_options %}
+                        <div class="col-md-6 col-lg-4">
+                            <fieldset>
+                                <legend class="form-label">{{ 'Sales rep'|trans }}</legend>
+                                <div class="d-flex flex-wrap gap-2" data-testid="customer-filter-sales-reps">
+                                    {% for option in filters.sales_rep_options %}
+                                        {% set checked = option.id in filters.selected_sales_rep_ids %}
+                                        <label class="bo-customer-filters__pill" data-checked="{{ checked ? 'true' : 'false' }}">
+                                            <input type="checkbox" class="visually-hidden" name="sales_rep_ids[]"
+                                                   value="{{ option.id }}" {{ checked ? 'checked' : '' }}
+                                                   data-testid="customer-filter-sales-rep-{{ option.id }}">
+                                            {{ option.title }}
+                                        </label>
+                                    {% endfor %}
+                                </div>
+                            </fieldset>
+                        </div>
+                    {% endif %}
+
                     <div class="col-md-6 col-lg-4">
                         <fieldset>
                             <legend class="form-label">{{ 'Customer group'|trans }}</legend>
@@ -449,6 +468,7 @@
                     column_html('phone_html', 'Phone'|trans, visibleFrom: 'xl'),
                     column_html('group_html', 'Group'|trans, 'start', 'group', visibleFrom: 'lg'),
                     ...(company_column ? [column_html('company_html', 'Company'|trans, 'start', visibleFrom: 'xl')] : []),
+                    ...(sales_rep_column ? [column_html('sales_rep_html', 'Sales rep'|trans, 'start', visibleFrom: 'xl')] : []),
                     column_html('orders_html', 'Orders'|trans, 'center', visibleFrom: 'lg'),
                     column_html('total_spent_html', 'Total spent'|trans, 'end', 'total_spent'),
                     column_html('last_order_html', 'Last order'|trans, 'start', visibleFrom: 'xl'),

@@ -17,6 +17,7 @@ namespace BackOfficeDefaultTwigBundle\Service\Credit;
 use BackOfficeDefaultTwigBundle\Repository\CompanyRepository;
 use BackOfficeDefaultTwigBundle\Service\Admin\AdminAccessChecker;
 use BackOfficeDefaultTwigBundle\Service\CatalogRestriction\BoundedSearch;
+use BackOfficeDefaultTwigBundle\Service\Sales\PortfolioAccess;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
@@ -45,6 +46,7 @@ final readonly class DuePaymentsContext
         private AdminAccessChecker $access,
         private UrlGeneratorInterface $urls,
         private TranslatorInterface $translator,
+        private PortfolioAccess $portfolio,
     ) {
     }
 
@@ -60,7 +62,7 @@ final readonly class DuePaymentsContext
         // A customer or a company is named only to an administrator who may view them: a filter on one is not offered otherwise.
         $canPickCustomers = $this->access->canView(AdminResources::CUSTOMER);
         $canPickCompanies = $this->access->canView(AdminResources::COMPANY);
-        $customer = $canPickCustomers && $customerId > 0 ? CustomerQuery::create()->findPk($customerId) : null;
+        $customer = $canPickCustomers && $customerId > 0 && $this->portfolio->reaches($customerId) ? CustomerQuery::create()->findPk($customerId) : null;
         $company = $canPickCompanies && $companyId > 0 ? CompanyQuery::create()->findPk($companyId) : null;
         $customerTerm = $canPickCustomers ? trim((string) $request->query->get('customer_search', '')) : '';
         $companyTerm = $canPickCompanies ? trim((string) $request->query->get('company_search', '')) : '';
@@ -69,6 +71,7 @@ final readonly class DuePaymentsContext
             null === $customer ? null : (int) $customer->getId(),
             null === $company ? null : (int) $company->getId(),
             $bracket,
+            portfolioOfAdminId: $this->portfolio->scopeAdminId(),
         );
         $page = $this->due->page($filter, (int) $request->query->get('page', 1));
         $params = array_filter([

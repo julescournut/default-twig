@@ -18,7 +18,9 @@ use BackOfficeDefaultTwigBundle\Repository\CustomerRepository;
 use BackOfficeDefaultTwigBundle\Repository\OrderRepository;
 use BackOfficeDefaultTwigBundle\Service\Customer\CustomerFilters;
 use BackOfficeDefaultTwigBundle\Service\Order\OrderAccess;
+use BackOfficeDefaultTwigBundle\Service\Sales\PortfolioAccess;
 use Symfony\Component\HttpFoundation\Request;
+use Thelia\Domain\Sales\Service\PortfolioResolver;
 use Thelia\Domain\SaleUnit\Access\AdminSaleUnitScope;
 use Thelia\Model\Customer;
 use Thelia\Model\OrderStatus;
@@ -45,7 +47,7 @@ final class CustomerListTotalSpentTest extends IntegrationTestCase
     {
         parent::setUp();
 
-        $this->customers = new CustomerRepository(new OrderRepository(new OrderAccess(new AdminSaleUnitScope())), new OrderAccess(new AdminSaleUnitScope()));
+        $this->customers = new CustomerRepository(new OrderRepository(new OrderAccess(new AdminSaleUnitScope())), new OrderAccess(new AdminSaleUnitScope()), new PortfolioAccess(new PortfolioResolver()));
         $this->factory = $this->createFixtureFactory();
         $this->marker = 'Spent'.bin2hex(random_bytes(4));
     }

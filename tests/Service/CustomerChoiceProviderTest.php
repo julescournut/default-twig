@@ -19,7 +19,9 @@ use BackOfficeDefaultTwigBundle\Repository\OrderRepository;
 use BackOfficeDefaultTwigBundle\Service\Admin\AdminAccessChecker;
 use BackOfficeDefaultTwigBundle\Service\Customer\CustomerChoiceProvider;
 use BackOfficeDefaultTwigBundle\Service\Order\OrderAccess;
+use BackOfficeDefaultTwigBundle\Service\Sales\PortfolioAccess;
 use Thelia\Core\Security\Resource\AdminResources;
+use Thelia\Domain\Sales\Service\PortfolioResolver;
 use Thelia\Domain\SaleUnit\Access\AdminSaleUnitScope;
 use Thelia\Model\Customer;
 use Thelia\Model\CustomerTitleQuery;
@@ -83,7 +85,7 @@ final class CustomerChoiceProviderTest extends IntegrationTestCase
         $access = $this->createMock(AdminAccessChecker::class);
         $access->method('canView')->with(AdminResources::CUSTOMER)->willReturn($granted);
 
-        return new CustomerChoiceProvider(new CustomerRepository(new OrderRepository(new OrderAccess(new AdminSaleUnitScope())), new OrderAccess(new AdminSaleUnitScope())), $access);
+        return new CustomerChoiceProvider(new CustomerRepository(new OrderRepository(new OrderAccess(new AdminSaleUnitScope())), new OrderAccess(new AdminSaleUnitScope()), new PortfolioAccess(new PortfolioResolver())), $access);
     }
 
     private function customer(): Customer

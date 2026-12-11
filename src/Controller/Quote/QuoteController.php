@@ -24,6 +24,7 @@ use BackOfficeDefaultTwigBundle\Service\Quote\QuoteRefusedException;
 use BackOfficeDefaultTwigBundle\Service\Quote\QuoteSheetContext;
 use BackOfficeDefaultTwigBundle\Service\Quote\QuoteStateCatalog;
 use BackOfficeDefaultTwigBundle\Service\Quote\QuoteWriteGate;
+use BackOfficeDefaultTwigBundle\Service\Sales\PortfolioAccess;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -73,6 +74,7 @@ final class QuoteController
         private readonly Environment $twig,
         private readonly UrlGeneratorInterface $urls,
         private readonly TranslatorInterface $translator,
+        private readonly PortfolioAccess $portfolio,
     ) {
     }
 
@@ -105,6 +107,7 @@ final class QuoteController
     public function create(Request $request): Response
     {
         $customerId = (int) $request->request->get('customer_id', 0);
+        $customerId > 0 && $this->portfolio->assertReaches($customerId);
         $customer = $customerId > 0 ? CustomerQuery::create()->findPk($customerId) : null;
         $back = null === $customer ? $this->urls->generate(self::LIST_ROUTE) : $this->urls->generate('admin.customer.update.view', ['customer_id' => $customerId]);
 

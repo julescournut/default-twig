@@ -19,6 +19,7 @@ use BackOfficeDefaultTwigBundle\Service\Admin\AdminAccessChecker;
 use BackOfficeDefaultTwigBundle\Service\Admin\AdminFlash;
 use BackOfficeDefaultTwigBundle\Service\Admin\AdminLogger;
 use BackOfficeDefaultTwigBundle\Service\Admin\CurrentAdministrator;
+use BackOfficeDefaultTwigBundle\Service\Sales\PortfolioAccess;
 use BackOfficeDefaultTwigBundle\Service\Subscription\SubscriptionActions;
 use BackOfficeDefaultTwigBundle\Service\Subscription\SubscriptionDetailContextBuilder;
 use BackOfficeDefaultTwigBundle\Service\Subscription\SubscriptionFilterPresenter;
@@ -69,6 +70,7 @@ final class SubscriptionController
         private readonly CurrentAdministrator $administrator,
         private readonly AdminLogger $adminLogger,
         private readonly AdminFlash $flash,
+        private readonly PortfolioAccess $portfolio,
     ) {
     }
 
@@ -113,6 +115,10 @@ final class SubscriptionController
         $locale = $request->getLocale();
         $summary = $this->subscriptions->findSummary($subscription_id, $locale);
 
+        if (null !== $summary) {
+            $this->portfolio->assertReaches((int) $summary['customer_id']);
+        }
+
         if (null === $summary) {
             $this->flash->add($request, 'warning', $this->translator->trans('This subscription does not exist.'));
 
@@ -152,6 +158,10 @@ final class SubscriptionController
         }
 
         $subscription = SubscriptionQuery::create()->findPk($subscription_id);
+
+        if (null !== $subscription) {
+            $this->portfolio->assertReaches((int) $subscription->getCustomerId());
+        }
 
         if (null === $subscription) {
             $this->flash->add($request, 'warning', $this->translator->trans('This subscription does not exist.'));

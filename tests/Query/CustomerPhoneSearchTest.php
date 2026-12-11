@@ -19,10 +19,12 @@ use BackOfficeDefaultTwigBundle\Repository\OrderRepository;
 use BackOfficeDefaultTwigBundle\Repository\SearchRepository;
 use BackOfficeDefaultTwigBundle\Service\Customer\CustomerFilters;
 use BackOfficeDefaultTwigBundle\Service\Order\OrderAccess;
+use BackOfficeDefaultTwigBundle\Service\Sales\PortfolioAccess;
 use BackOfficeDefaultTwigBundle\Service\Search\SearchGroup;
 use BackOfficeDefaultTwigBundle\Service\Search\SearchTerm;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpFoundation\Request;
+use Thelia\Domain\Sales\Service\PortfolioResolver;
 use Thelia\Domain\SaleUnit\Access\AdminSaleUnitScope;
 use Thelia\Model\Customer;
 use Thelia\Test\FixtureFactory;
@@ -49,7 +51,7 @@ final class CustomerPhoneSearchTest extends IntegrationTestCase
         parent::setUp();
 
         $orderAccess = new OrderAccess(new AdminSaleUnitScope());
-        $this->customers = new CustomerRepository(new OrderRepository($orderAccess), $orderAccess);
+        $this->customers = new CustomerRepository(new OrderRepository($orderAccess), $orderAccess, new PortfolioAccess(new PortfolioResolver()));
         $this->factory = $this->createFixtureFactory();
         $this->subscriber = (string) random_int(10000000, 99999999);
     }

@@ -16,6 +16,7 @@ namespace BackOfficeDefaultTwigBundle\Controller\Customer;
 
 use BackOfficeDefaultTwigBundle\Service\Admin\AdminAccessChecker;
 use BackOfficeDefaultTwigBundle\Service\Customer\CustomerCartsProvider;
+use BackOfficeDefaultTwigBundle\Service\Sales\PortfolioAccess;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
@@ -37,6 +38,7 @@ final readonly class CustomerCartsController
         private CustomerCartsProvider $carts,
         private Environment $twig,
         private TranslatorInterface $translator,
+        private PortfolioAccess $portfolio,
     ) {
     }
 
@@ -47,7 +49,9 @@ final readonly class CustomerCartsController
             return $denied;
         }
 
-        $customer = CustomerQuery::create()->findPk((int) $request->query->get('customer_id', 0));
+        $customerId = (int) $request->query->get('customer_id', 0);
+        $this->portfolio->assertReaches($customerId);
+        $customer = CustomerQuery::create()->findPk($customerId);
         if ($customer === null) {
             return new Response($this->translator->trans('This customer does not exist.'), Response::HTTP_NOT_FOUND);
         }

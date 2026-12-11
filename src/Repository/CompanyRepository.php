@@ -15,6 +15,7 @@ declare(strict_types=1);
 namespace BackOfficeDefaultTwigBundle\Repository;
 
 use BackOfficeDefaultTwigBundle\Service\Order\OrderAccess;
+use BackOfficeDefaultTwigBundle\Service\Sales\PortfolioAccess;
 use Propel\Runtime\ActiveQuery\Criteria;
 use Thelia\Model\AddressQuery;
 use Thelia\Model\Company;
@@ -22,6 +23,8 @@ use Thelia\Model\CompanyCustomerQuery;
 use Thelia\Model\CompanyQuery;
 use Thelia\Model\Customer;
 use Thelia\Model\CustomerQuery;
+use Thelia\Model\Map\CompanyCustomerTableMap;
+use Thelia\Model\Map\CustomerTableMap;
 use Thelia\Model\OrderQuery;
 
 /**
@@ -48,6 +51,7 @@ final readonly class CompanyRepository
 
     public function __construct(
         private OrderAccess $orderAccess,
+        private ?PortfolioAccess $portfolio = null,
     ) {
     }
 
@@ -160,7 +164,10 @@ final readonly class CompanyRepository
 
     public function countBuyers(int $companyId): int
     {
-        return CompanyCustomerQuery::create()->filterByCompanyId($companyId)->count();
+        $query = CompanyCustomerQuery::create()->filterByCompanyId($companyId);
+        $this->portfolio?->restrict($query, CompanyCustomerTableMap::COL_CUSTOMER_ID);
+
+        return $query->count();
     }
 
     public function countOrders(int $companyId): int
@@ -178,8 +185,10 @@ final readonly class CompanyRepository
      */
     public function buyersPage(int $companyId, int $page): array
     {
-        $rows = CompanyCustomerQuery::create()
-            ->filterByCompanyId($companyId)
+        $query = CompanyCustomerQuery::create()->filterByCompanyId($companyId);
+        $this->portfolio?->restrict($query, CompanyCustomerTableMap::COL_CUSTOMER_ID);
+
+        $rows = $query
             ->joinCustomer()
             ->joinCompanyRole()
             ->withColumn('Customer.Ref', 'CustomerRef')
@@ -231,11 +240,14 @@ final readonly class CompanyRepository
             return [];
         }
 
-        $customers = CustomerQuery::create()
+        $matching = CustomerQuery::create()
             ->condition('by_email', 'customer.email = ?', $lookup)
             ->condition('by_ref', 'customer.ref = ?', $lookup)
             ->where(['by_email', 'by_ref'], Criteria::LOGICAL_OR)
-            ->filterByAnonymizedAt(null, Criteria::ISNULL)
+            ->filterByAnonymizedAt(null, Criteria::ISNULL);
+        $this->portfolio?->restrict($matching, CustomerTableMap::COL_ID);
+
+        $customers = $matching
             ->orderById()
             ->limit(self::LOOKUP_LIMIT)
             ->find();
@@ -340,7 +352,9 @@ final readonly class CompanyRepository
         }
 
         $names = [];
-        $rows = CustomerQuery::create()->filterById($ids, Criteria::IN)->select(['Id', 'Firstname', 'Lastname', 'Email'])->find();
+        $named = CustomerQuery::create()->filterById($ids, Criteria::IN);
+        $this->portfolio?->restrict($named, CustomerTableMap::COL_ID);
+        $rows = $named->select(['Id', 'Firstname', 'Lastname', 'Email'])->find();
 
         foreach ($rows as $row) {
             $name = trim($row['Firstname'].' '.$row['Lastname']);
@@ -439,8 +453,10 @@ final readonly class CompanyRepository
         }
 
         $counts = [];
-        $rows = CompanyCustomerQuery::create()
-            ->filterByCompanyId($companyIds, Criteria::IN)
+        $query = CompanyCustomerQuery::create()->filterByCompanyId($companyIds, Criteria::IN);
+        $this->portfolio?->restrict($query, CompanyCustomerTableMap::COL_CUSTOMER_ID);
+
+        $rows = $query
             ->groupByCompanyId()
             ->withColumn('COUNT(*)', 'buyer_count')
             ->select(['CompanyId', 'buyer_count'])

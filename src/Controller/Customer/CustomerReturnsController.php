@@ -18,6 +18,7 @@ use BackOfficeDefaultTwigBundle\Repository\OrderReturnRepository;
 use BackOfficeDefaultTwigBundle\Service\Admin\AdminAccessChecker;
 use BackOfficeDefaultTwigBundle\Service\OrderReturn\OrderReturnFilters;
 use BackOfficeDefaultTwigBundle\Service\OrderReturn\OrderReturnListRowPresenter;
+use BackOfficeDefaultTwigBundle\Service\Sales\PortfolioAccess;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -52,6 +53,7 @@ final readonly class CustomerReturnsController
         private UrlGeneratorInterface $urls,
         private Environment $twig,
         private TranslatorInterface $translator,
+        private PortfolioAccess $portfolio,
     ) {
     }
 
@@ -66,7 +68,9 @@ final readonly class CustomerReturnsController
             return $denied;
         }
 
-        $customer = CustomerQuery::create()->findPk((int) $request->query->get('customer_id', 0));
+        $requestedCustomerId = (int) $request->query->get('customer_id', 0);
+        $this->portfolio->assertReaches($requestedCustomerId);
+        $customer = CustomerQuery::create()->findPk($requestedCustomerId);
         if ($customer === null) {
             return new Response($this->translator->trans('This customer does not exist.'), Response::HTTP_NOT_FOUND);
         }

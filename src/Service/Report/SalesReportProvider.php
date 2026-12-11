@@ -18,6 +18,7 @@ use BackOfficeDefaultTwigBundle\DTO\Dashboard\DateRange;
 use BackOfficeDefaultTwigBundle\DTO\Report\SalesReport;
 use BackOfficeDefaultTwigBundle\Repository\OrderRepository;
 use BackOfficeDefaultTwigBundle\Service\Dashboard\PeriodOptions;
+use BackOfficeDefaultTwigBundle\Service\Sales\PortfolioAccess;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Contracts\Cache\CacheInterface;
@@ -86,6 +87,7 @@ final readonly class SalesReportProvider
         private ReportScreen $screen,
         private TranslatorInterface $translator,
         private UrlGeneratorInterface $urls,
+        private PortfolioAccess $portfolio,
     ) {
     }
 
@@ -118,13 +120,14 @@ final readonly class SalesReportProvider
             $range->to,
             $allOrders ? \Thelia\Domain\Report\Sales\StatusScope::All : \Thelia\Domain\Report\Sales\StatusScope::Paid,
             $this->saleUnitScope->allowedSaleUnitIds(),
+            $this->portfolio->scopeAdminId(),
         );
         $previous = $criteria->previous();
         $descending = \in_array($direction, ['asc', 'desc'], true) ? 'desc' === $direction : 'name' !== $sort;
 
         $key = 'bo_sales_report_'.hash('xxh128', serialize([
             $tab, $criteria->from->format(\DATE_ATOM), $criteria->to->format(\DATE_ATOM), $criteria->scope->value,
-            $criteria->saleUnitIds, $sort, $descending, $page, $locale, $this->orders->changeFingerprint(),
+            $criteria->saleUnitIds, $criteria->portfolioOfAdminId, $sort, $descending, $page, $locale, $this->orders->changeFingerprint(),
         ]));
 
         if ($refresh) {

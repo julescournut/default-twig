@@ -53,6 +53,7 @@ final readonly class CustomerFilters
     public const KEY_TITLE_IDS = 'title_ids';
     public const KEY_GROUP_IDS = 'group_ids';
     public const KEY_TAG_IDS = 'tag_ids';
+    public const KEY_SALES_REP_IDS = 'sales_rep_ids';
     public const KEY_IN_COMPANY = 'in_company';
     public const KEY_COMPANY = 'company_id';
     public const KEY_PHONE = 'phone';
@@ -70,6 +71,7 @@ final readonly class CustomerFilters
      * @param list<int> $langIds
      * @param list<int> $titleIds
      * @param list<int> $groupIds
+     * @param list<int> $salesRepIds the administrators whose portfolio the customers must belong to (any of them)
      */
     public function __construct(
         public ?bool $newsletter = null,
@@ -86,6 +88,7 @@ final readonly class CustomerFilters
         public array $titleIds = [],
         public array $groupIds = [],
         public array $tagIds = [],
+        public array $salesRepIds = [],
         public ?bool $inCompany = null,
         public ?int $companyId = null,
         public string $phone = '',
@@ -165,6 +168,7 @@ final readonly class CustomerFilters
             titleIds: self::parseIntArray($query->all('title_ids')),
             groupIds: self::parseIntArray($query->all('group_ids')),
             tagIds: self::parseIntArray($query->all('tag_ids')),
+            salesRepIds: self::parseIntArray($query->all('sales_rep_ids')),
             inCompany: self::parseTriStateBool((string) $query->get('in_company', '')),
             companyId: self::parsePositiveInt((string) $query->get('company_id', '')),
             phone: trim((string) $query->get('phone', '')),
@@ -191,6 +195,7 @@ final readonly class CustomerFilters
             && $this->titleIds === []
             && $this->groupIds === []
             && $this->tagIds === []
+            && $this->salesRepIds === []
             && $this->inCompany === null
             && $this->companyId === null
             && $this->phone === '';
@@ -244,6 +249,9 @@ final readonly class CustomerFilters
         }
         if ($this->tagIds !== []) {
             $params['tag_ids'] = $this->tagIds;
+        }
+        if ($this->salesRepIds !== []) {
+            $params['sales_rep_ids'] = $this->salesRepIds;
         }
         if ($this->inCompany !== null) {
             $params['in_company'] = $this->inCompany ? self::TRISTATE_WITH : self::TRISTATE_WITHOUT;
@@ -302,6 +310,7 @@ final readonly class CustomerFilters
             self::KEY_TITLE_IDS => ['titleIds' => []],
             self::KEY_GROUP_IDS => ['groupIds' => []],
             self::KEY_TAG_IDS => ['tagIds' => []],
+            self::KEY_SALES_REP_IDS => ['salesRepIds' => []],
             self::KEY_IN_COMPANY => ['inCompany' => null],
             self::KEY_COMPANY => ['companyId' => null],
             self::KEY_PHONE => ['phone' => ''],
@@ -314,7 +323,8 @@ final readonly class CustomerFilters
 
     /**
      * Applies the filters on the customer row. The ranges on the total spent and the order
-     * count are figures computed from the orders: the repository applies them.
+     * count are figures computed from the orders, and the sales representatives come from the
+     * portfolio tables: the repository applies them.
      */
     public function applyTo(CustomerQuery $query): CustomerQuery
     {
@@ -515,6 +525,7 @@ final readonly class CustomerFilters
             titleIds: \array_key_exists('titleIds', $overrides) ? $overrides['titleIds'] : $this->titleIds,
             groupIds: \array_key_exists('groupIds', $overrides) ? $overrides['groupIds'] : $this->groupIds,
             tagIds: \array_key_exists('tagIds', $overrides) ? $overrides['tagIds'] : $this->tagIds,
+            salesRepIds: \array_key_exists('salesRepIds', $overrides) ? $overrides['salesRepIds'] : $this->salesRepIds,
             inCompany: \array_key_exists('inCompany', $overrides) ? $overrides['inCompany'] : $this->inCompany,
             companyId: \array_key_exists('companyId', $overrides) ? $overrides['companyId'] : $this->companyId,
             phone: \array_key_exists('phone', $overrides) ? $overrides['phone'] : $this->phone,

@@ -18,6 +18,7 @@ use BackOfficeDefaultTwigBundle\Repository\CreditSettlementRepository;
 use BackOfficeDefaultTwigBundle\Service\Credit\CreditAdministrator;
 use BackOfficeDefaultTwigBundle\Service\Credit\CreditRefusedException;
 use BackOfficeDefaultTwigBundle\Service\Credit\CreditWriteGate;
+use BackOfficeDefaultTwigBundle\Service\Order\OrderAccess;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
@@ -48,6 +49,7 @@ final class SettlementController
         private readonly CreditAdministrator $administrator,
         private readonly UrlGeneratorInterface $urls,
         private readonly TranslatorInterface $translator,
+        private readonly OrderAccess $orderAccess,
     ) {
     }
 
@@ -55,6 +57,7 @@ final class SettlementController
     public function record(int $order_id, Request $request): Response
     {
         $order = OrderQuery::create()->findPk($order_id);
+        null === $order || $this->orderAccess->assertReaches($order);
         $back = $this->backUrl($request, $order_id, null === $order ? null : (int) $order->getCustomerId());
 
         return $this->gate->run($request, AccessManager::UPDATE, self::RECORD_LABEL, $back, $order_id, 'Settlement entered.', function () use ($order_id, $request): string {
@@ -83,6 +86,7 @@ final class SettlementController
     {
         $settlement = $this->history->find($settlement_id);
         $order = null === $settlement ? null : OrderQuery::create()->findPk($settlement->getOrderId());
+        null === $order || $this->orderAccess->assertReaches($order);
         $back = $this->backUrl($request, null === $settlement ? 0 : (int) $settlement->getOrderId(), null === $order ? null : (int) $order->getCustomerId());
 
         return $this->gate->run($request, AccessManager::UPDATE, self::CANCEL_LABEL, $back, $settlement_id, 'Settlement cancelled.', function () use ($settlement_id, $request): string {
@@ -98,6 +102,7 @@ final class SettlementController
     {
         $settlement = $this->history->find($settlement_id);
         $order = null === $settlement ? null : OrderQuery::create()->findPk($settlement->getOrderId());
+        null === $order || $this->orderAccess->assertReaches($order);
         $back = $this->backUrl($request, null === $settlement ? 0 : (int) $settlement->getOrderId(), null === $order ? null : (int) $order->getCustomerId());
 
         return $this->gate->run($request, AccessManager::UPDATE, self::CHANGE_LABEL, $back, $settlement_id, 'Settlement changed.', function () use ($settlement_id, $request): string {

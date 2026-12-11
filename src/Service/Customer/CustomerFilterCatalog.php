@@ -47,6 +47,9 @@ final class CustomerFilterCatalog
     /** @var list<array{id: int, title: string}>|null */
     private ?array $companies = null;
 
+    /** @var list<array{id: int, title: string}>|null */
+    private ?array $salesReps = null;
+
     /** @var array{min: float, max: float, step: int}|null */
     private ?array $totalSpentBounds = null;
 
@@ -118,6 +121,17 @@ final class CustomerFilterCatalog
             static fn (array $choice): array => ['id' => $choice['id'], 'title' => $choice['label']],
             $this->customerGroups->findChoices($locale),
         );
+    }
+
+    /**
+     * The administrators marked sales representatives, for the sales rep column and filter: none
+     * while the shop has no sales representative, and the column and the filter are then left out.
+     *
+     * @return list<array{id: int, title: string}>
+     */
+    public function salesReps(): array
+    {
+        return $this->salesReps ??= $this->customers->findSalesRepChoices();
     }
 
     /**

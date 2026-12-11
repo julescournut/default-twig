@@ -14,10 +14,12 @@ declare(strict_types=1);
 
 namespace BackOfficeDefaultTwigBundle\Repository;
 
+use BackOfficeDefaultTwigBundle\Service\Sales\PortfolioAccess;
 use Propel\Runtime\ActiveQuery\Criteria;
 use Thelia\Model\CompanyQuery;
 use Thelia\Model\CustomerGroupQuery;
 use Thelia\Model\CustomerQuery;
+use Thelia\Model\Map\CustomerTableMap;
 use Thelia\Model\TradeTerms;
 use Thelia\Model\TradeTermsAssignmentQuery;
 use Thelia\Model\TradeTermsModuleQuery;
@@ -32,6 +34,11 @@ final readonly class TradeTermsRepository
     public const PAGE_SIZE = 25;
     public const ASSIGNMENTS_PAGE_SIZE = 25;
     public const SORTABLE_FIELDS = ['code', 'payment_delay_days', 'credit_limit', 'priority', 'active'];
+
+    public function __construct(
+        private ?PortfolioAccess $portfolio = null,
+    ) {
+    }
 
     public function find(int $id): ?TradeTerms
     {
@@ -196,7 +203,10 @@ final readonly class TradeTermsRepository
         }
         $customers = [];
         if ($customerIdentity && [] !== $customerIds) {
-            foreach (CustomerQuery::create()->filterById($customerIds, Criteria::IN)->find() as $customer) {
+            $named = CustomerQuery::create()->filterById($customerIds, Criteria::IN);
+            $this->portfolio?->restrict($named, CustomerTableMap::COL_ID);
+
+            foreach ($named->find() as $customer) {
                 $customers[(int) $customer->getId()] = trim($customer->getFirstname().' '.$customer->getLastname()).' ('.$customer->getEmail().')';
             }
         }

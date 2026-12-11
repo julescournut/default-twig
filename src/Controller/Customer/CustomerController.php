@@ -34,6 +34,7 @@ use BackOfficeDefaultTwigBundle\Service\Customer\CustomerOverviewProvider;
 use BackOfficeDefaultTwigBundle\Service\Customer\CustomerPaymentMethodsProvider;
 use BackOfficeDefaultTwigBundle\Service\I18n\CountryStateProvider;
 use BackOfficeDefaultTwigBundle\Service\I18n\StateChoiceProvider;
+use BackOfficeDefaultTwigBundle\Service\Sales\PortfolioAccess;
 use BackOfficeDefaultTwigBundle\Service\SaleUnit\RestrictedAdminGuard;
 use BackOfficeDefaultTwigBundle\Service\Subscription\CustomerSubscriptionsProvider;
 use BackOfficeDefaultTwigBundle\Service\Tag\TagSwatch;
@@ -112,6 +113,7 @@ final class CustomerController
         private readonly RestrictedAdminGuard $restricted,
         private readonly CompanyLinks $companyLinks,
         private readonly CompanyRepository $companies,
+        private readonly PortfolioAccess $portfolio,
     ) {
     }
 
@@ -149,6 +151,8 @@ final class CustomerController
         $countriesIndex = $this->buildCountriesIndex($primaryCountryIds, $locale);
         $tagsByCustomer = $this->tags->findTagsForMany(TagElement::ELEMENT_KEY_CUSTOMER, $customerIds);
         $companiesByCustomer = $companyVisible ? $this->companies->companiesOfCustomers($customerIds) : [];
+        $salesRepColumn = $this->filterCatalog->salesReps() !== [];
+        $salesRepsByCustomer = $salesRepColumn ? $this->customerRepository->findSalesRepsByCustomer($customerIds) : [];
 
         $rows = [];
         foreach ($paginated['rows'] as $customer) {
@@ -168,6 +172,7 @@ final class CustomerController
                 tags: $tagsByCustomer[$customerId] ?? [],
                 groupLabel: $groupLabels[(int) $customer->getCustomerGroupId()] ?? '',
                 company: $companiesByCustomer[$customerId] ?? null,
+                salesReps: $salesRepsByCustomer[$customerId] ?? [],
             );
         }
 
@@ -181,6 +186,7 @@ final class CustomerController
             'current_page' => $page,
             'filters' => $filtersPresented,
             'company_column' => $companyVisible,
+            'sales_rep_column' => $salesRepColumn,
             'query_params' => $filters->toQueryParams(),
             'create_form' => $this->buildCreateForm($locale)->createView(),
         ]));
@@ -219,6 +225,7 @@ final class CustomerController
         }
 
         $customerId = (int) $request->query->get('customer_id', 0);
+        $this->portfolio->assertReaches($customerId);
         $customer = CustomerQuery::create()->findPk($customerId);
         if ($customer === null) {
             return new RedirectResponse($this->urls->generate(self::LIST_ROUTE));
@@ -301,6 +308,7 @@ final class CustomerController
         }
 
         $customerId = (int) $request->request->get('id', $request->request->get('customer_id', 0));
+        $this->portfolio->assertReaches($customerId);
         $customer = CustomerQuery::create()->findPk($customerId);
         if ($customer === null) {
             return new RedirectResponse($this->urls->generate(self::LIST_ROUTE));
@@ -385,6 +393,7 @@ final class CustomerController
     public function delete(Request $request): Response
     {
         $customerId = (int) ($request->request->get('customer_id') ?? $request->query->get('customer_id') ?? 0);
+        $this->portfolio->assertReaches($customerId);
         $customer = CustomerQuery::create()->findPk($customerId);
         if ($customer === null) {
             return new RedirectResponse($this->urls->generate(self::LIST_ROUTE));
@@ -558,7 +567,11 @@ final class CustomerController
      */
     private function createdCustomerParameters(CustomerCreateOrUpdateEvent $event): array
     {
-        return ['customer_id' => (int) ($event->getCustomer()?->getId() ?? 0)];
+        $customerId = (int) ($event->getCustomer()?->getId() ?? 0);
+        // Read once the customer exists, before the redirection to their sheet.
+        $this->portfolio->adopt($customerId);
+
+        return ['customer_id' => $customerId];
     }
 
     /**

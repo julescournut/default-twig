@@ -15,8 +15,10 @@ declare(strict_types=1);
 namespace BackOfficeDefaultTwigBundle\Repository;
 
 use BackOfficeDefaultTwigBundle\Service\CatalogRestriction\BoundedSearch;
+use BackOfficeDefaultTwigBundle\Service\Sales\PortfolioAccess;
 use Propel\Runtime\ActiveQuery\Criteria;
 use Thelia\Model\CustomerQuery;
+use Thelia\Model\Map\CustomerTableMap;
 use Thelia\Model\PriceList;
 use Thelia\Model\PriceListAssignment;
 use Thelia\Model\PriceListAssignmentQuery;
@@ -33,6 +35,11 @@ final readonly class PriceListAssignmentRepository
     public const SEARCH_LIMIT = 20;
 
     public const CUSTOMERS_PAGE_SIZE = 25;
+
+    public function __construct(
+        private ?PortfolioAccess $portfolio = null,
+    ) {
+    }
 
     public function findInList(int $priceListId, int $assignmentId): ?PriceListAssignment
     {
@@ -103,7 +110,10 @@ final readonly class PriceListAssignmentRepository
 
         $customers = [];
         if ([] !== $customerIds) {
-            foreach (CustomerQuery::create()->filterById($customerIds, Criteria::IN)->find() as $customer) {
+            $named = CustomerQuery::create()->filterById($customerIds, Criteria::IN);
+            $this->portfolio?->restrict($named, CustomerTableMap::COL_ID);
+
+            foreach ($named->find() as $customer) {
                 $customers[(int) $customer->getId()] = $customer;
             }
         }
@@ -140,6 +150,7 @@ final readonly class PriceListAssignmentRepository
         }
 
         $query = BoundedSearch::customersMatching($term);
+        $this->portfolio?->restrict($query, CustomerTableMap::COL_ID);
 
         $assigned = [];
         foreach (PriceListAssignmentQuery::create()->filterByPriceListId($priceListId)->filterByCustomerId(null, Criteria::ISNOTNULL)->find() as $assignment) {

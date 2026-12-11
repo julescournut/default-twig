@@ -15,6 +15,7 @@ declare(strict_types=1);
 namespace BackOfficeDefaultTwigBundle\Repository;
 
 use BackOfficeDefaultTwigBundle\Service\CatalogRestriction\BoundedSearch;
+use BackOfficeDefaultTwigBundle\Service\Sales\PortfolioAccess;
 use Propel\Runtime\ActiveQuery\Criteria;
 use Thelia\Model\BrandI18nQuery;
 use Thelia\Model\CatalogRestriction;
@@ -22,6 +23,7 @@ use Thelia\Model\CatalogRestrictionQuery;
 use Thelia\Model\CategoryI18nQuery;
 use Thelia\Model\Customer;
 use Thelia\Model\CustomerQuery;
+use Thelia\Model\Map\CustomerTableMap;
 use Thelia\Model\ProductI18nQuery;
 use Thelia\Model\ProductQuery;
 
@@ -33,6 +35,11 @@ use Thelia\Model\ProductQuery;
 final readonly class CatalogRestrictionRepository
 {
     public const PER_PAGE = 25;
+
+    public function __construct(
+        private ?PortfolioAccess $portfolio = null,
+    ) {
+    }
 
     public function find(int $restrictionId): ?CatalogRestriction
     {
@@ -58,7 +65,9 @@ final readonly class CatalogRestrictionRepository
             $query->filterByCustomerGroupId(null, Criteria::ISNULL);
 
             if (BoundedSearch::accepts($customerSearch)) {
-                $matching = BoundedSearch::customersMatching($customerSearch)->limit(1000)->select('Id');
+                $found = BoundedSearch::customersMatching($customerSearch);
+                $this->portfolio?->restrict($found, CustomerTableMap::COL_ID);
+                $matching = $found->limit(1000)->select('Id');
 
                 $query->filterByCustomerId($matching->find()->toArray(), Criteria::IN);
             }
@@ -76,7 +85,10 @@ final readonly class CatalogRestrictionRepository
 
     public function customer(int $customerId): ?Customer
     {
-        return CustomerQuery::create()->findPk($customerId);
+        $query = CustomerQuery::create()->filterById($customerId);
+        $this->portfolio?->restrict($query, CustomerTableMap::COL_ID);
+
+        return $query->findOne();
     }
 
     /**
@@ -106,7 +118,10 @@ final readonly class CatalogRestrictionRepository
         }
 
         $labels = [];
-        foreach (CustomerQuery::create()->filterById($ids, Criteria::IN)->select(['Id', 'Firstname', 'Lastname', 'Email'])->find() as $row) {
+        $query = CustomerQuery::create()->filterById($ids, Criteria::IN);
+        $this->portfolio?->restrict($query, CustomerTableMap::COL_ID);
+
+        foreach ($query->select(['Id', 'Firstname', 'Lastname', 'Email'])->find() as $row) {
             $labels[(int) $row['Id']] = BoundedSearch::customerLabel($row);
         }
 

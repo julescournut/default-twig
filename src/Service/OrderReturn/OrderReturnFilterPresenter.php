@@ -14,6 +14,8 @@ declare(strict_types=1);
 
 namespace BackOfficeDefaultTwigBundle\Service\OrderReturn;
 
+use BackOfficeDefaultTwigBundle\Service\Order\OrderAccess;
+use BackOfficeDefaultTwigBundle\Service\Sales\PortfolioAccess;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
 use Thelia\Model\CustomerQuery;
@@ -32,6 +34,8 @@ final readonly class OrderReturnFilterPresenter
         private TranslatorInterface $translator,
         private OrderReturnFilterCatalog $catalog,
         private OrderReturnResolutionLabels $resolutionLabels,
+        private PortfolioAccess $portfolio,
+        private OrderAccess $orderAccess,
     ) {
     }
 
@@ -185,7 +189,7 @@ final readonly class OrderReturnFilterPresenter
 
     private function customerLabel(int $customerId): string
     {
-        $customer = CustomerQuery::create()->findPk($customerId);
+        $customer = $this->portfolio->reaches($customerId) ? CustomerQuery::create()->findPk($customerId) : null;
 
         if ($customer === null) {
             return '#'.$customerId;
@@ -198,7 +202,7 @@ final readonly class OrderReturnFilterPresenter
     {
         $order = OrderQuery::create()->findPk($orderId);
 
-        return $order !== null ? (string) $order->getRef() : '#'.$orderId;
+        return $order !== null && $this->orderAccess->reaches($order) ? (string) $order->getRef() : '#'.$orderId;
     }
 
     private function dateRangeLabel(?\DateTimeImmutable $from, ?\DateTimeImmutable $to): string

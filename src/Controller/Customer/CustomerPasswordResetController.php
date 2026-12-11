@@ -18,6 +18,7 @@ use BackOfficeDefaultTwigBundle\Service\Admin\AdminAccessChecker;
 use BackOfficeDefaultTwigBundle\Service\Admin\AdminLogger;
 use BackOfficeDefaultTwigBundle\Service\Customer\CustomerPasswordResetLinkSender;
 use BackOfficeDefaultTwigBundle\Service\Customer\PasswordResetLinkRefused;
+use BackOfficeDefaultTwigBundle\Service\Sales\PortfolioAccess;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -51,6 +52,7 @@ final readonly class CustomerPasswordResetController
         private TranslatorInterface $translator,
         private UrlGeneratorInterface $urls,
         private LoggerInterface $logger,
+        private PortfolioAccess $portfolio,
     ) {
     }
 
@@ -62,6 +64,7 @@ final readonly class CustomerPasswordResetController
         }
 
         $customerId = (int) $request->request->get('customer_id', 0);
+        $this->portfolio->assertReaches($customerId);
         $customer = CustomerQuery::create()->findPk($customerId);
         if ($customer === null) {
             return new RedirectResponse($this->urls->generate(self::LIST_ROUTE));

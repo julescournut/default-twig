@@ -14,6 +14,7 @@ declare(strict_types=1);
 
 namespace BackOfficeDefaultTwigBundle\Repository;
 
+use BackOfficeDefaultTwigBundle\Service\Sales\PortfolioAccess;
 use BackOfficeDefaultTwigBundle\Service\Subscription\SubscriptionFilters;
 use Propel\Runtime\Connection\StatementInterface;
 use Propel\Runtime\Propel;
@@ -52,6 +53,11 @@ readonly class SubscriptionRepository
         .'LEFT JOIN `product` p ON p.id = pse.product_id '
         .'LEFT JOIN `product_i18n` pi ON pi.id = p.id AND pi.locale = :locale_product '
         .'LEFT JOIN `subscription_plan_i18n` spi ON spi.id = s.subscription_plan_id AND spi.locale = :locale_plan ';
+
+    public function __construct(
+        private ?PortfolioAccess $portfolio = null,
+    ) {
+    }
 
     /**
      * @return array{rows: list<array<string, mixed>>, total: int, lastPage: int}
@@ -98,7 +104,7 @@ readonly class SubscriptionRepository
     {
         $counts = [];
 
-        foreach (Propel::getConnection()->query('SELECT status, COUNT(*) FROM `subscription` GROUP BY status')->fetchAll(\PDO::FETCH_NUM) as [$status, $count]) {
+        foreach (Propel::getConnection()->query('SELECT status, COUNT(*) FROM `subscription` s WHERE '.($this->portfolio?->condition('s.customer_id') ?? '1 = 1').' GROUP BY status')->fetchAll(\PDO::FETCH_NUM) as [$status, $count]) {
             $counts[(string) $status] = (int) $count;
         }
 
@@ -273,7 +279,7 @@ readonly class SubscriptionRepository
         $value = Propel::getConnection()->query(
             'SELECT COALESCE(SUM(s.unit_price * s.quantity / NULLIF(cur.rate, 0) * '.self::monthlyFactorSql('s.period_unit', 's.period_count').'), 0) '
             .'FROM `subscription` s INNER JOIN `currency` cur ON cur.id = s.currency_id '
-            .'WHERE s.status IN ('.$statuses.')',
+            .'WHERE s.status IN ('.$statuses.')'.($this->portfolio?->sqlCondition('s.customer_id') ?? ''),
         )->fetchColumn();
 
         return round((float) $value, 2);
@@ -303,6 +309,10 @@ readonly class SubscriptionRepository
     {
         $conditions = [];
         $parameters = [];
+
+        if (null !== ($portfolio = $this->portfolio?->condition('s.customer_id'))) {
+            $conditions[] = $portfolio;
+        }
 
         if ([] !== $filters->statuses) {
             $names = [];

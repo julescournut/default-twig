@@ -45,8 +45,9 @@ final readonly class CustomerListRowPresenter
     }
 
     /**
-     * @param list<Tag>                         $tags
-     * @param array{id: int, name: string}|null $company the company the customer belongs to, null for none or when the administrator may not view the companies
+     * @param list<Tag>                          $tags
+     * @param array{id: int, name: string}|null  $company   the company the customer belongs to, null for none or when the administrator may not view the companies
+     * @param list<array{id: int, name: string}> $salesReps the sales representatives the customer is assigned to, directly, through the group or through the company
      *
      * @return array<string, mixed>
      */
@@ -62,6 +63,7 @@ final readonly class CustomerListRowPresenter
         array $tags,
         string $groupLabel = '',
         ?array $company = null,
+        array $salesReps = [],
     ): array {
         $customerId = (int) $customer->getId();
         $firstname = (string) $customer->getFirstname();
@@ -77,6 +79,7 @@ final readonly class CustomerListRowPresenter
             'phone_html' => $this->renderPhone($phone),
             'group_html' => $this->renderGroup($groupLabel),
             'company_html' => $this->renderCompany($company),
+            'sales_rep_html' => $this->renderSalesReps($salesReps),
             'orders_html' => $this->renderOrders($customerId, $orderCount),
             'total_spent_html' => $this->renderTotalSpent($totalSpent, $orderCount, $locale),
             'last_order_html' => $this->renderLastOrder($lastOrderAt),
@@ -145,6 +148,20 @@ final readonly class CustomerListRowPresenter
             htmlspecialchars($this->urls->generate('admin.company.view', ['company_id' => $company['id']])),
             htmlspecialchars($company['name']),
         );
+    }
+
+    /**
+     * @param list<array{id: int, name: string}> $salesReps
+     */
+    private function renderSalesReps(array $salesReps): string
+    {
+        if ($salesReps === []) {
+            return '<span class="text-muted">-</span>';
+        }
+
+        $names = array_map(static fn (array $rep): string => htmlspecialchars($rep['name']), $salesReps);
+
+        return \sprintf('<span class="bo-customer-sales-reps" data-testid="bo-customer-sales-reps">%s</span>', implode(', ', $names));
     }
 
     private function renderOrders(int $customerId, int $count): string

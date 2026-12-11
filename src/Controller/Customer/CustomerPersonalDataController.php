@@ -17,6 +17,7 @@ namespace BackOfficeDefaultTwigBundle\Controller\Customer;
 use BackOfficeDefaultTwigBundle\Service\Admin\AdminAccessChecker;
 use BackOfficeDefaultTwigBundle\Service\Admin\AdminFormAction;
 use BackOfficeDefaultTwigBundle\Service\Admin\AdminLogger;
+use BackOfficeDefaultTwigBundle\Service\Sales\PortfolioAccess;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -56,6 +57,7 @@ final class CustomerPersonalDataController
         private readonly EventDispatcherInterface $events,
         private readonly UrlGeneratorInterface $urls,
         private readonly TokenProvider $tokens,
+        private readonly PortfolioAccess $portfolio,
     ) {
     }
 
@@ -72,6 +74,7 @@ final class CustomerPersonalDataController
         }
 
         $customerId = (int) $request->query->get('customer_id', 0);
+        $this->portfolio->assertReaches($customerId);
         $customer = CustomerQuery::create()->findPk($customerId);
         if ($customer === null) {
             return new RedirectResponse($this->urls->generate(self::LIST_ROUTE));
@@ -103,6 +106,7 @@ final class CustomerPersonalDataController
     public function anonymize(Request $request): Response
     {
         $customerId = (int) $request->request->get('customer_id', 0);
+        $this->portfolio->assertReaches($customerId);
         $customer = CustomerQuery::create()->findPk($customerId);
         if ($customer === null) {
             return new RedirectResponse($this->urls->generate(self::LIST_ROUTE));

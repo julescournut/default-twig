@@ -19,6 +19,7 @@ use BackOfficeDefaultTwigBundle\Service\Credit\CreditAccountContext;
 use BackOfficeDefaultTwigBundle\Service\Credit\CreditAdministrator;
 use BackOfficeDefaultTwigBundle\Service\Credit\CreditRefusedException;
 use BackOfficeDefaultTwigBundle\Service\Credit\CreditWriteGate;
+use BackOfficeDefaultTwigBundle\Service\Sales\PortfolioAccess;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -56,6 +57,7 @@ final class CustomerAccountController
         private readonly Environment $twig,
         private readonly UrlGeneratorInterface $urls,
         private readonly TranslatorInterface $translator,
+        private readonly PortfolioAccess $portfolio,
     ) {
     }
 
@@ -66,6 +68,7 @@ final class CustomerAccountController
             return $denied;
         }
         // The account sits on the customer sheet: the customer is read through the right on the credit, not the one on the customers.
+        $this->portfolio->assertReaches($customer_id);
         $customer = CustomerQuery::create()->findPk($customer_id);
         if (null === $customer) {
             return new RedirectResponse($this->urls->generate('admin.customers'));
@@ -133,6 +136,7 @@ final class CustomerAccountController
      */
     private function write(int $customerId, Request $request, string $label, string $success, callable $write): Response
     {
+        $this->portfolio->assertReaches($customerId);
         $back = $this->urls->generate(self::VIEW_ROUTE, ['customer_id' => $customerId]);
 
         return $this->gate->run($request, AccessManager::UPDATE, $label, $back, $customerId, $success, function () use ($customerId, $write): string {

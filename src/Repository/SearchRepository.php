@@ -16,6 +16,7 @@ namespace BackOfficeDefaultTwigBundle\Repository;
 
 use BackOfficeDefaultTwigBundle\Service\Customer\CustomerPhoneSearch;
 use BackOfficeDefaultTwigBundle\Service\Order\OrderAccess;
+use BackOfficeDefaultTwigBundle\Service\Sales\PortfolioAccess;
 use BackOfficeDefaultTwigBundle\Service\Search\SearchGroup;
 use BackOfficeDefaultTwigBundle\Service\Search\SearchGroupResult;
 use BackOfficeDefaultTwigBundle\Service\Search\SearchTerm;
@@ -33,6 +34,7 @@ final readonly class SearchRepository
     public function __construct(
         private OrderAccess $orderAccess,
         private QuantityFormatter $quantities = new QuantityFormatter(),
+        private ?PortfolioAccess $portfolio = null,
     ) {
     }
 
@@ -389,7 +391,7 @@ final readonly class SearchRepository
             $where->add(CustomerPhoneSearch::pattern($phoneDigits));
             $whereSql .= ' OR '.CustomerPhoneSearch::clause();
         }
-        $whereSql .= ')';
+        $whereSql .= ')'.($this->portfolio?->sqlCondition('customer.id') ?? '');
 
         return $this->fetch($selectSql, $select, '`customer`', new SqlParameters(), $whereSql, $where, 'label, id', $offset);
     }

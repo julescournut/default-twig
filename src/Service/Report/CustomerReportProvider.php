@@ -18,6 +18,7 @@ use BackOfficeDefaultTwigBundle\DTO\Dashboard\DateRange;
 use BackOfficeDefaultTwigBundle\DTO\Report\CustomerReport;
 use BackOfficeDefaultTwigBundle\Repository\OrderRepository;
 use BackOfficeDefaultTwigBundle\Service\Dashboard\PeriodOptions;
+use BackOfficeDefaultTwigBundle\Service\Sales\PortfolioAccess;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Contracts\Cache\CacheInterface;
@@ -82,6 +83,7 @@ final readonly class CustomerReportProvider
         private ReportScreen $screen,
         private TranslatorInterface $translator,
         private UrlGeneratorInterface $urls,
+        private PortfolioAccess $portfolio,
     ) {
     }
 
@@ -116,11 +118,11 @@ final readonly class CustomerReportProvider
             $to = $today->setTime(23, 59, 59);
         }
 
-        $criteria = new \Thelia\Domain\Report\Sales\SalesReportCriteria($from, $to, $scope, $saleUnitIds);
+        $criteria = new \Thelia\Domain\Report\Sales\SalesReportCriteria($from, $to, $scope, $saleUnitIds, $this->portfolio->scopeAdminId());
         $dormantAfterDays = \Thelia\Domain\Report\Customer\CustomerDormancy::days();
 
         $key = 'bo_customer_report_'.hash('xxh128', serialize([
-            $tab, $from->format(\DATE_ATOM), $to->format(\DATE_ATOM), $scope->value, $saleUnitIds,
+            $tab, $from->format(\DATE_ATOM), $to->format(\DATE_ATOM), $scope->value, $saleUnitIds, $criteria->portfolioOfAdminId,
             $unit, $dormantAfterDays, $this->orders->changeFingerprint(),
         ]));
 

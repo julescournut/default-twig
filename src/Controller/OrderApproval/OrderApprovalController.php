@@ -19,6 +19,7 @@ use BackOfficeDefaultTwigBundle\Service\Admin\AdminAccessChecker;
 use BackOfficeDefaultTwigBundle\Service\OrderApproval\OrderApprovalDecisionGate;
 use BackOfficeDefaultTwigBundle\Service\OrderApproval\OrderApprovalFilters;
 use BackOfficeDefaultTwigBundle\Service\OrderApproval\OrderApprovalListPresenter;
+use BackOfficeDefaultTwigBundle\Service\Sales\PortfolioAccess;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -62,6 +63,7 @@ final class OrderApprovalController
         private readonly ClockInterface $clock,
         private readonly Environment $twig,
         private readonly UrlGeneratorInterface $urls,
+        private readonly PortfolioAccess $portfolio,
     ) {
     }
 
@@ -73,7 +75,7 @@ final class OrderApprovalController
         }
 
         $filters = OrderApprovalFilters::fromRequest($request);
-        $page = $this->reader->list($filters->toListFilter(self::PER_PAGE));
+        $page = $this->reader->list($filters->toListFilter(self::PER_PAGE), $this->portfolio->scopeAdminId());
 
         return new Response($this->twig->render('@BackOfficeDefaultTwig/order-approval/list.html.twig', [
             'rows' => $this->presenter->rows($page->items, $request->getLocale()),
@@ -85,7 +87,7 @@ final class OrderApprovalController
             'status_choices' => $this->presenter->statusChoices(),
             'company_choices' => $this->repository->companyChoices(),
             'requester_choices' => $this->repository->requesterChoices($filters->companyId),
-            'pending_count' => $this->reader->pendingCount(),
+            'pending_count' => $this->reader->pendingCount(null, $this->portfolio->scopeAdminId()),
             'badges' => OrderApprovalListPresenter::badges(),
         ]));
     }
@@ -96,6 +98,8 @@ final class OrderApprovalController
         if ($denied = $this->access->check(OrderApprovalDecisionGate::RESOURCE, [], AccessManager::VIEW)) {
             return $denied;
         }
+
+        $this->assertReaches($approval_id);
 
         try {
             $approval = $this->reader->view($approval_id);
@@ -131,6 +135,8 @@ final class OrderApprovalController
     #[Route('/{approval_id}/accept', name: 'accept', methods: ['GET', 'POST'], requirements: ['approval_id' => '\d+'])]
     public function accept(int $approval_id, Request $request): Response
     {
+        $this->assertReaches($approval_id);
+
         if ($request->isMethod('GET')) {
             return $this->backToTheSheet($approval_id);
         }
@@ -143,6 +149,8 @@ final class OrderApprovalController
     #[Route('/{approval_id}/reject', name: 'reject', methods: ['GET', 'POST'], requirements: ['approval_id' => '\d+'])]
     public function reject(int $approval_id, Request $request): Response
     {
+        $this->assertReaches($approval_id);
+
         if ($request->isMethod('GET')) {
             return $this->backToTheSheet($approval_id);
         }
@@ -155,6 +163,8 @@ final class OrderApprovalController
     #[Route('/{approval_id}/extend', name: 'extend', methods: ['GET', 'POST'], requirements: ['approval_id' => '\d+'])]
     public function extend(int $approval_id, Request $request): Response
     {
+        $this->assertReaches($approval_id);
+
         if ($request->isMethod('GET')) {
             return $this->backToTheSheet($approval_id);
         }
@@ -171,6 +181,8 @@ final class OrderApprovalController
     #[Route('/{approval_id}/close', name: 'close', methods: ['GET', 'POST'], requirements: ['approval_id' => '\d+'])]
     public function close(int $approval_id, Request $request): Response
     {
+        $this->assertReaches($approval_id);
+
         if ($request->isMethod('GET')) {
             return $this->backToTheSheet($approval_id);
         }
@@ -178,6 +190,22 @@ final class OrderApprovalController
         return $this->gate->run($request, self::CLOSE_LABEL, $this->sheetUrl($approval_id), 'Approval request closed.', function (Admin $admin) use ($approval_id, $request): void {
             $this->administration->close($approval_id, $admin, (string) $request->request->get('reason', ''), $request);
         });
+    }
+
+    /**
+     * A request of a customer out of the portfolio of a sales representative does not exist for them.
+     */
+    private function assertReaches(int $approvalId): void
+    {
+        if (!$this->portfolio->isRestricted()) {
+            return;
+        }
+
+        $approval = $this->reader->find($approvalId);
+
+        if (null !== $approval) {
+            $this->portfolio->assertReaches((int) $approval->getCustomerId());
+        }
     }
 
     private function sheetUrl(int $approvalId): string

@@ -15,6 +15,7 @@ declare(strict_types=1);
 namespace BackOfficeDefaultTwigBundle\Twig;
 
 use BackOfficeDefaultTwigBundle\Service\Reporting\ScheduledReportsContext;
+use BackOfficeDefaultTwigBundle\Service\Sales\PortfolioAccess;
 use Twig\Extension\AbstractExtension;
 use Twig\TwigFunction;
 
@@ -24,10 +25,24 @@ use Twig\TwigFunction;
  */
 final class ScheduledReportsExtension extends AbstractExtension
 {
+    public function __construct(
+        private readonly PortfolioAccess $portfolio,
+    ) {
+    }
+
     public function getFunctions(): array
     {
         return [
-            new TwigFunction('scheduled_reports_available', ScheduledReportsContext::coreHasScheduledReports(...)),
+            new TwigFunction('scheduled_reports_available', $this->available(...)),
         ];
+    }
+
+    /**
+     * A scheduled report runs with no administrator, so it is not bounded to a portfolio: the screen
+     * is not offered to a sales representative.
+     */
+    public function available(): bool
+    {
+        return ScheduledReportsContext::coreHasScheduledReports() && !$this->portfolio->isRestricted();
     }
 }

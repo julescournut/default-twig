@@ -14,6 +14,7 @@ declare(strict_types=1);
 
 namespace BackOfficeDefaultTwigBundle\Service\CatalogRestriction;
 
+use BackOfficeDefaultTwigBundle\Service\Sales\PortfolioAccess;
 use Propel\Runtime\ActiveQuery\Criteria;
 use Thelia\Model\CustomerQuery;
 use Thelia\Model\Map\CustomerTableMap;
@@ -29,6 +30,11 @@ final readonly class BoundedSearch
 {
     public const MINIMUM_LENGTH = 3;
     public const LIMIT = 20;
+
+    public function __construct(
+        private ?PortfolioAccess $portfolio = null,
+    ) {
+    }
 
     public static function accepts(string $term): bool
     {
@@ -61,7 +67,10 @@ final readonly class BoundedSearch
             return [];
         }
 
-        $rows = self::customersMatching($term)
+        $matching = self::customersMatching($term);
+        $this->portfolio?->restrict($matching, CustomerTableMap::COL_ID);
+
+        $rows = $matching
             ->orderByLastname()
             ->orderById()
             ->limit(self::LIMIT)

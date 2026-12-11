@@ -14,6 +14,7 @@ declare(strict_types=1);
 
 namespace BackOfficeDefaultTwigBundle\Service\Order;
 
+use BackOfficeDefaultTwigBundle\Service\Sales\PortfolioAccess;
 use Propel\Runtime\ActiveQuery\ModelCriteria;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Thelia\Domain\SaleUnit\Access\AdminSaleUnitScope;
@@ -30,6 +31,7 @@ final readonly class OrderAccess
 {
     public function __construct(
         private AdminSaleUnitScope $scope,
+        private ?PortfolioAccess $portfolio = null,
     ) {
     }
 
@@ -37,7 +39,8 @@ final readonly class OrderAccess
     {
         $saleUnitId = $order->getSaleUnitId();
 
-        return $this->scope->allows(null === $saleUnitId ? null : (int) $saleUnitId);
+        return $this->scope->allows(null === $saleUnitId ? null : (int) $saleUnitId)
+            && (null === $this->portfolio || $this->portfolio->reaches((int) $order->getCustomerId()));
     }
 
     /**
@@ -55,7 +58,7 @@ final readonly class OrderAccess
      */
     public function assertReachesReturn(OrderReturn $orderReturn): void
     {
-        if (!$this->scope->isRestricted()) {
+        if (!$this->scope->isRestricted() && !$this->portfolio?->isRestricted()) {
             return;
         }
 
@@ -78,6 +81,7 @@ final readonly class OrderAccess
     public function restrict(ModelCriteria $query, string $saleUnitColumn = OrderTableMap::COL_SALE_UNIT_ID): void
     {
         $this->scope->restrictQuery($query, $saleUnitColumn);
+        $this->portfolio?->restrict($query, self::customerColumnBeside($saleUnitColumn));
     }
 
     /**
@@ -89,12 +93,17 @@ final readonly class OrderAccess
     public function sqlCondition(string $saleUnitColumn = OrderTableMap::COL_SALE_UNIT_ID): string
     {
         $allowed = $this->scope->allowedSaleUnitIds();
+        $condition = null === $allowed ? '' : ' AND '.$saleUnitColumn.' IN ('.implode(', ', array_map('intval', $allowed)).')';
 
-        if (null === $allowed) {
-            return '';
-        }
+        return $condition.($this->portfolio?->sqlCondition(self::customerColumnBeside($saleUnitColumn)) ?? '');
+    }
 
-        return ' AND '.$saleUnitColumn.' IN ('.implode(', ', array_map('intval', $allowed)).')';
+    /**
+     * The customer column of the table of a sale unit column: the same table or alias, written the same way.
+     */
+    private static function customerColumnBeside(string $saleUnitColumn): string
+    {
+        return str_replace('sale_unit_id', 'customer_id', $saleUnitColumn);
     }
 
     /**

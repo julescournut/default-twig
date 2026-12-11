@@ -23,6 +23,7 @@ use BackOfficeDefaultTwigBundle\Service\Company\CompanyRefusedException;
 use BackOfficeDefaultTwigBundle\Service\Company\CompanyRoleWriter;
 use BackOfficeDefaultTwigBundle\Service\Company\CompanyWriteGate;
 use BackOfficeDefaultTwigBundle\Service\I18n\EditLocaleResolver;
+use BackOfficeDefaultTwigBundle\Service\Sales\PortfolioAccess;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
@@ -62,6 +63,7 @@ final class CompanyBuyerController
         private readonly EditLocaleResolver $editLocale,
         private readonly UrlGeneratorInterface $urls,
         private readonly TranslatorInterface $translator,
+        private readonly PortfolioAccess $portfolio,
     ) {
     }
 
@@ -194,7 +196,7 @@ final class CompanyBuyerController
 
     private function customer(int $customerId): Customer
     {
-        return CustomerQuery::create()->findPk($customerId)
+        return ($this->portfolio->reaches($customerId) ? CustomerQuery::create()->findPk($customerId) : null)
             ?? throw new CompanyRefusedException($this->translator->trans('This customer does not exist.'));
     }
 
@@ -223,6 +225,11 @@ final class CompanyBuyerController
      */
     private function membership(int $companyId, int $customerId): array
     {
+        // A customer out of the portfolio does not exist: whether they belong to the company is not told either.
+        if (!$this->portfolio->reaches($customerId)) {
+            throw new CompanyRefusedException($this->translator->trans('This customer does not exist.'));
+        }
+
         $membership = $this->companies->membershipOfCustomer($customerId);
 
         if (null === $membership || $membership['companyId'] !== $companyId) {

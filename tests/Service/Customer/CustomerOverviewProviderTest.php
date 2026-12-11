@@ -21,10 +21,12 @@ use BackOfficeDefaultTwigBundle\Repository\OrderReturnRepository;
 use BackOfficeDefaultTwigBundle\Service\Admin\AdminAccessChecker;
 use BackOfficeDefaultTwigBundle\Service\Customer\CustomerOverviewProvider;
 use BackOfficeDefaultTwigBundle\Service\Order\OrderAccess;
+use BackOfficeDefaultTwigBundle\Service\Sales\PortfolioAccess;
 use BackOfficeDefaultTwigBundle\Tests\Support\QueryCounter;
 use Symfony\Component\Translation\IdentityTranslator;
 use Thelia\Core\Security\Resource\AdminResources;
 use Thelia\Domain\OrderReturn\Service\ReturnEligibilityChecker;
+use Thelia\Domain\Sales\Service\PortfolioResolver;
 use Thelia\Domain\SaleUnit\Access\AdminSaleUnitScope;
 use Thelia\Model\ConfigQuery;
 use Thelia\Model\Currency;
@@ -122,7 +124,7 @@ final class CustomerOverviewProviderTest extends IntegrationTestCase
         $order->setStatusId($ownPaid->getId())->save($this->getPropelConnection());
 
         $kpis = $this->provider(true)->compute($customer, $this->now)->kpis;
-        $list = new CustomerRepository(new OrderRepository(new OrderAccess(new AdminSaleUnitScope())), new OrderAccess(new AdminSaleUnitScope()));
+        $list = new CustomerRepository(new OrderRepository(new OrderAccess(new AdminSaleUnitScope())), new OrderAccess(new AdminSaleUnitScope()), new PortfolioAccess(new PortfolioResolver()));
         $customerId = (int) $customer->getId();
 
         self::assertNotNull($kpis);

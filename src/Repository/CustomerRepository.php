@@ -19,9 +19,11 @@ use BackOfficeDefaultTwigBundle\Service\CatalogRestriction\BoundedSearch;
 use BackOfficeDefaultTwigBundle\Service\Customer\CustomerFilters;
 use BackOfficeDefaultTwigBundle\Service\Order\OrderAccess;
 use BackOfficeDefaultTwigBundle\Service\Order\OrderFilters;
+use BackOfficeDefaultTwigBundle\Service\Sales\PortfolioAccess;
 use Propel\Runtime\ActiveQuery\Criteria;
 use Propel\Runtime\Collection\ObjectCollection;
 use Propel\Runtime\Propel;
+use Thelia\Model\AdminQuery;
 use Thelia\Model\Customer;
 use Thelia\Model\CustomerQuery;
 use Thelia\Model\CustomerTitle;
@@ -55,6 +57,7 @@ final readonly class CustomerRepository
     public function __construct(
         private OrderRepository $orders,
         private OrderAccess $orderAccess,
+        private PortfolioAccess $portfolio,
     ) {
     }
 
@@ -67,7 +70,10 @@ final readonly class CustomerRepository
             return [];
         }
 
-        $rows = BoundedSearch::customersMatching($term)
+        $matching = BoundedSearch::customersMatching($term);
+        $this->portfolio->restrict($matching, CustomerTableMap::COL_ID);
+
+        $rows = $matching
             ->orderByLastname()
             ->orderByFirstname()
             ->orderById()
@@ -92,15 +98,20 @@ final readonly class CustomerRepository
 
     public function countAll(): int
     {
-        return (int) CustomerQuery::create()->count();
+        $query = CustomerQuery::create();
+        $this->portfolio->restrict($query, CustomerTableMap::COL_ID);
+
+        return (int) $query->count();
     }
 
     public function countNew(DateRange $range): int
     {
-        return (int) CustomerQuery::create()
+        $query = CustomerQuery::create()
             ->filterByCreatedAt($range->fromSql(), Criteria::GREATER_EQUAL)
-            ->filterByCreatedAt($range->toSql(), Criteria::LESS_EQUAL)
-            ->count();
+            ->filterByCreatedAt($range->toSql(), Criteria::LESS_EQUAL);
+        $this->portfolio->restrict($query, CustomerTableMap::COL_ID);
+
+        return (int) $query->count();
     }
 
     /**
@@ -354,7 +365,7 @@ final readonly class CustomerRepository
      */
     public function findReferencedCountryIds(): array
     {
-        $sql = 'SELECT DISTINCT country_id FROM address WHERE country_id IS NOT NULL';
+        $sql = 'SELECT DISTINCT country_id FROM address WHERE country_id IS NOT NULL'.$this->portfolioCondition('customer_id');
 
         $statement = Propel::getConnection()->prepare($sql);
         $statement->execute();
@@ -380,7 +391,7 @@ final readonly class CustomerRepository
             FROM (
                 SELECT customer_id, '.OrderFilters::totalAmountSqlExpression().' AS computed
                 FROM `order`
-                WHERE status_id IN ('.$this->orders->revenueStatusIdListSql().')
+                WHERE status_id IN ('.$this->orders->revenueStatusIdListSql().')'.$this->portfolioCondition('customer_id').'
             ) AS per_order
             GROUP BY customer_id
         ) AS sub';
@@ -400,7 +411,7 @@ final readonly class CustomerRepository
     {
         $sql = 'SELECT MAX(cnt) AS max_val FROM (
             SELECT COUNT(*) AS cnt FROM `order`
-            WHERE status_id IN ('.$this->orders->revenueStatusIdListSql().')
+            WHERE status_id IN ('.$this->orders->revenueStatusIdListSql().')'.$this->portfolioCondition('customer_id').'
             GROUP BY customer_id
         ) AS sub';
 
@@ -452,7 +463,9 @@ final readonly class CustomerRepository
     private function buildFilteredQuery(CustomerFilters $filters, string $revenueStatuses): CustomerQuery
     {
         $query = CustomerQuery::create();
+        $this->portfolio->restrict($query, CustomerTableMap::COL_ID);
         $filters->applyTo($query);
+        $this->applySalesReps($query, $filters->salesRepIds);
 
         if ($filters->minTotalSpent !== null || $filters->maxTotalSpent !== null) {
             $totalSpent = self::totalSpentSqlExpression(CustomerTableMap::COL_ID, $revenueStatuses);
@@ -475,6 +488,81 @@ final readonly class CustomerRepository
         }
 
         return $query;
+    }
+
+    /**
+     * The customers of the portfolio of at least one of the administrators chosen: the same judge
+     * as the restriction of a sales representative, one semi-join per administrator. An
+     * administrator who is not a sales representative has no portfolio, and matches nobody.
+     *
+     * @param list<int> $adminIds
+     */
+    private function applySalesReps(CustomerQuery $query, array $adminIds): void
+    {
+        if ($adminIds === []) {
+            return;
+        }
+
+        $conditions = [];
+        foreach ($adminIds as $adminId) {
+            $subquery = $this->portfolio->portfolioOf($adminId);
+            if ($subquery !== null) {
+                $conditions[] = CustomerTableMap::COL_ID.' IN ('.$subquery.')';
+            }
+        }
+
+        $query->where($conditions === [] ? '1 = 0' : '('.implode(' OR ', $conditions).')');
+    }
+
+    /**
+     * The sales representatives of each customer of a page, directly, through their group or
+     * through their company: one query whatever the number of customers. An administrator no
+     * longer marked a sales representative is left out.
+     *
+     * @param list<int> $customerIds
+     *
+     * @return array<int, list<array{id: int, name: string}>>
+     */
+    public function findSalesRepsByCustomer(array $customerIds): array
+    {
+        if ($customerIds === []) {
+            return [];
+        }
+
+        $placeholders = implode(',', array_fill(0, \count($customerIds), '?'));
+        $sql = 'SELECT assigned.customer_id, a.id, a.login, a.firstname, a.lastname FROM ('
+            .'SELECT p.admin_id, p.customer_id FROM sales_rep_portfolio p WHERE p.customer_id IN ('.$placeholders.')'
+            .' UNION SELECT p.admin_id, c.id FROM sales_rep_portfolio p INNER JOIN customer c ON c.customer_group_id = p.customer_group_id WHERE c.id IN ('.$placeholders.')'
+            .' UNION SELECT p.admin_id, cc.customer_id FROM sales_rep_portfolio p INNER JOIN company_customer cc ON cc.company_id = p.company_id WHERE cc.customer_id IN ('.$placeholders.')'
+            .') assigned INNER JOIN admin a ON a.id = assigned.admin_id AND a.is_sales_rep = 1'
+            .' ORDER BY a.lastname, a.firstname, a.id';
+
+        $statement = Propel::getConnection()->prepare($sql);
+        $statement->execute([...$customerIds, ...$customerIds, ...$customerIds]);
+
+        $reps = [];
+        while (($row = $statement->fetch(\PDO::FETCH_ASSOC)) !== false) {
+            $name = trim($row['firstname'].' '.$row['lastname']);
+            $reps[(int) $row['customer_id']][] = ['id' => (int) $row['id'], 'name' => $name === '' ? (string) $row['login'] : $name];
+        }
+
+        return $reps;
+    }
+
+    /**
+     * The administrators marked sales representatives, by name: what the filter offers.
+     *
+     * @return list<array{id: int, title: string}>
+     */
+    public function findSalesRepChoices(): array
+    {
+        $choices = [];
+        foreach (AdminQuery::create()->filterByIsSalesRep(1)->orderByLastname()->orderByFirstname()->orderById()->find() as $admin) {
+            $name = trim($admin->getFirstname().' '.$admin->getLastname());
+            $choices[] = ['id' => (int) $admin->getId(), 'title' => $name === '' ? (string) $admin->getLogin() : $name];
+        }
+
+        return $choices;
     }
 
     /**
@@ -519,6 +607,14 @@ final readonly class CustomerRepository
             .' WHERE g.id = customer.customer_group_id)';
     }
 
+    /**
+     * The portfolio of the administrator as a condition to add to a raw statement, empty for anyone not bounded.
+     */
+    private function portfolioCondition(string $customerIdColumn): string
+    {
+        return $this->portfolio->sqlCondition($customerIdColumn);
+    }
+
     private static function roundUpToNice(float $value): int
     {
         if ($value <= 100) {
@@ -552,8 +648,11 @@ final readonly class CustomerRepository
             return $empty;
         }
 
+        $query = CustomerQuery::create()->filterById($ids, Criteria::IN);
+        $this->portfolio->restrict($query, CustomerTableMap::COL_ID);
+
         /** @var ObjectCollection<int, Customer> $rows */
-        $rows = CustomerQuery::create()->filterById($ids, Criteria::IN)->find();
+        $rows = $query->find();
 
         return $rows;
     }
@@ -563,8 +662,11 @@ final readonly class CustomerRepository
      */
     public function findLatest(int $limit): ObjectCollection
     {
+        $query = CustomerQuery::create();
+        $this->portfolio->restrict($query, CustomerTableMap::COL_ID);
+
         /** @var ObjectCollection<int, Customer> $rows */
-        $rows = CustomerQuery::create()
+        $rows = $query
             ->orderByCreatedAt(Criteria::DESC)
             ->limit($limit)
             ->find();
@@ -575,14 +677,13 @@ final readonly class CustomerRepository
     /** @return array{previous: ?int, next: ?int} */
     public function findPreviousNext(Customer $current): array
     {
-        $previous = CustomerQuery::create()
-            ->filterById($current->getId(), Criteria::LESS_THAN)
-            ->orderById(Criteria::DESC)
-            ->findOne();
-        $next = CustomerQuery::create()
-            ->filterById($current->getId(), Criteria::GREATER_THAN)
-            ->orderById(Criteria::ASC)
-            ->findOne();
+        $previousQuery = CustomerQuery::create()->filterById($current->getId(), Criteria::LESS_THAN);
+        $this->portfolio->restrict($previousQuery, CustomerTableMap::COL_ID);
+        $previous = $previousQuery->orderById(Criteria::DESC)->findOne();
+
+        $nextQuery = CustomerQuery::create()->filterById($current->getId(), Criteria::GREATER_THAN);
+        $this->portfolio->restrict($nextQuery, CustomerTableMap::COL_ID);
+        $next = $nextQuery->orderById(Criteria::ASC)->findOne();
 
         return [
             'previous' => $previous !== null ? (int) $previous->getId() : null,

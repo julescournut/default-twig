@@ -23,6 +23,7 @@ use BackOfficeDefaultTwigBundle\Service\Admin\AdminLogger;
 use BackOfficeDefaultTwigBundle\Service\Customer\VatVerificationAvailability;
 use BackOfficeDefaultTwigBundle\Service\I18n\CountryStateProvider;
 use BackOfficeDefaultTwigBundle\Service\I18n\StateChoiceProvider;
+use BackOfficeDefaultTwigBundle\Service\Sales\PortfolioAccess;
 use Symfony\Component\Form\FormFactoryInterface;
 use Symfony\Component\Form\FormInterface;
 use Symfony\Component\HttpFoundation\RedirectResponse;
@@ -67,6 +68,7 @@ final class AddressController
         private readonly StateChoiceProvider $stateChoices,
         private readonly CountryStateProvider $countryStates,
         private readonly VatVerificationAvailability $vatVerification,
+        private readonly PortfolioAccess $portfolio,
     ) {
     }
 
@@ -79,6 +81,9 @@ final class AddressController
 
         $addressId = (int) $request->query->get('address_id', 0);
         $address = AddressQuery::create()->findPk($addressId);
+        if (null !== $address) {
+            $this->portfolio->assertReaches((int) $address->getCustomerId());
+        }
 
         if ($address === null) {
             return new RedirectResponse($this->urls->generate('admin.customers'));
@@ -102,6 +107,7 @@ final class AddressController
 
         $form = $this->buildCreateForm();
         $customerId = (int) ($request->request->all(self::CREATE_FORM_NAME)['customer_id'] ?? 0);
+        $this->portfolio->assertReaches($customerId);
 
         try {
             $validated = $this->validator->validate($form);
@@ -146,6 +152,9 @@ final class AddressController
 
         $addressId = (int) ($request->request->all(self::UPDATE_FORM_NAME)['id'] ?? 0);
         $address = AddressQuery::create()->findPk($addressId);
+        if (null !== $address) {
+            $this->portfolio->assertReaches((int) $address->getCustomerId());
+        }
         $customerId = (int) $address?->getCustomerId();
         $form = $this->buildUpdateForm(null);
 
@@ -181,6 +190,9 @@ final class AddressController
     {
         $addressId = (int) $request->request->get('address_id', 0);
         $address = AddressQuery::create()->findPk($addressId);
+        if (null !== $address) {
+            $this->portfolio->assertReaches((int) $address->getCustomerId());
+        }
         $customerId = (int) $address?->getCustomerId();
 
         $response = $this->action->tokenAction(
@@ -202,6 +214,9 @@ final class AddressController
     {
         $addressId = (int) $request->request->get('address_id', 0);
         $address = AddressQuery::create()->findPk($addressId);
+        if (null !== $address) {
+            $this->portfolio->assertReaches((int) $address->getCustomerId());
+        }
         $customerId = (int) $address?->getCustomerId();
 
         return $this->action->tokenAction(

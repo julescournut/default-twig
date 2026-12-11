@@ -17,6 +17,7 @@ namespace BackOfficeDefaultTwigBundle\Controller\Customer;
 use BackOfficeDefaultTwigBundle\Service\Admin\AdminAccessChecker;
 use BackOfficeDefaultTwigBundle\Service\Admin\AdminLogger;
 use BackOfficeDefaultTwigBundle\Service\Customer\VatVerificationAvailability;
+use BackOfficeDefaultTwigBundle\Service\Sales\PortfolioAccess;
 use Symfony\Component\DependencyInjection\Attribute\Target;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -65,6 +66,7 @@ final readonly class AddressVatVerificationController
         private VatVerificationAvailability $availability,
         #[Target('vat_reverification')]
         private RateLimiterFactoryInterface $rateLimiter,
+        private PortfolioAccess $portfolio,
     ) {
     }
 
@@ -80,6 +82,8 @@ final readonly class AddressVatVerificationController
         if (null === $address) {
             return new RedirectResponse($this->urls->generate('admin.customers'));
         }
+
+        $this->portfolio->assertReaches((int) $address->getCustomerId());
 
         $customerRoute = new RedirectResponse(
             $this->urls->generate(self::CUSTOMER_EDIT_ROUTE, ['customer_id' => (int) $address->getCustomerId()]),

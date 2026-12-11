@@ -22,6 +22,7 @@ use BackOfficeDefaultTwigBundle\Service\Admin\AdminLogger;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Contracts\Translation\TranslatorInterface;
 use Thelia\Core\Security\Resource\AdminResources;
 use Thelia\Domain\Quote\Exception\QuoteException;
@@ -73,6 +74,9 @@ final readonly class QuoteWriteGate
             $this->errorRenderer->refuse($this->translator->trans($actionLabel), $this->refusal->messageOf($refusal));
 
             return $redirect;
+        } catch (NotFoundHttpException $missing) {
+            // A quote out of reach does not exist: the answer is the one of a missing page, not a flash.
+            throw $missing;
         } catch (\Throwable $failure) {
             $this->errorRenderer->refuse($this->translator->trans($actionLabel), $this->translator->trans(self::GENERIC_FAILURE), null, $failure);
 

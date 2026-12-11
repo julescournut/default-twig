@@ -15,6 +15,7 @@ declare(strict_types=1);
 namespace BackOfficeDefaultTwigBundle\Twig;
 
 use BackOfficeDefaultTwigBundle\Repository\OrderRepository;
+use BackOfficeDefaultTwigBundle\Service\Sales\PortfolioAccess;
 use Symfony\Contracts\Service\ResetInterface;
 use Thelia\Domain\OrderApproval\Service\OrderApprovalReader;
 use Twig\Extension\AbstractExtension;
@@ -36,6 +37,7 @@ final class SidebarCountersExtension extends AbstractExtension implements ResetI
     public function __construct(
         private readonly OrderRepository $orderRepository,
         private readonly OrderApprovalReader $approvals,
+        private readonly PortfolioAccess $portfolio,
     ) {
     }
 
@@ -62,7 +64,7 @@ final class SidebarCountersExtension extends AbstractExtension implements ResetI
      */
     public function pendingApprovals(): int
     {
-        return $this->pendingApprovals ??= $this->approvals->pendingCount();
+        return $this->pendingApprovals ??= $this->approvals->pendingCount(null, $this->portfolio->scopeAdminId());
     }
 
     /**

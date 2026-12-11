@@ -24,6 +24,7 @@ use BackOfficeDefaultTwigBundle\Service\Reporting\ReportSchedulingPanel;
 use BackOfficeDefaultTwigBundle\Service\Reporting\ScheduledReportChoices;
 use BackOfficeDefaultTwigBundle\Service\Reporting\ScheduledReportLabels;
 use BackOfficeDefaultTwigBundle\Service\Reporting\ScheduledReportsContext;
+use BackOfficeDefaultTwigBundle\Service\Sales\PortfolioAccess;
 use BackOfficeDefaultTwigBundle\UiComponents\DataTable\RowAction;
 use Symfony\Component\Form\FormFactoryInterface;
 use Symfony\Component\Form\FormInterface;
@@ -35,8 +36,8 @@ use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
 use Thelia\Core\Security\AccessManager;
-use Thelia\Domain\Reporting\Mailing\ReportFrequency;
 use Thelia\Domain\Reporting\Mailing\ImmediateReportSender;
+use Thelia\Domain\Reporting\Mailing\ReportFrequency;
 use Thelia\Domain\Reporting\Mailing\ReportMailingSettings;
 use Thelia\Domain\Reporting\Mailing\ReportPeriod;
 use Thelia\Model\ConfigQuery;
@@ -80,6 +81,7 @@ final class ScheduledReportController
         private readonly ScheduledReportChoices $choices,
         private readonly ScheduledReportLabels $labels,
         private readonly ExportAccess $exportAccess,
+        private readonly PortfolioAccess $portfolio,
         // Null on a core that predates the scheduled reports: the class is not there to autowire.
         private readonly ?ImmediateReportSender $sender = null,
     ) {
@@ -490,7 +492,8 @@ final class ScheduledReportController
      */
     private function guard(): void
     {
-        if (!ScheduledReportsContext::coreHasScheduledReports()) {
+        // A scheduled report runs with no administrator, so no portfolio bounds it: it does not exist for a sales representative.
+        if (!ScheduledReportsContext::coreHasScheduledReports() || $this->portfolio->isRestricted()) {
             throw new NotFoundHttpException();
         }
     }

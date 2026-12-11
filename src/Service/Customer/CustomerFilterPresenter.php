@@ -46,18 +46,20 @@ final readonly class CustomerFilterPresenter
         $titles = $this->catalog->titles($locale);
         $groups = $this->catalog->groups($locale);
         $tags = $this->catalog->tags();
+        $salesReps = $this->catalog->salesReps();
 
         $countryIndex = $this->indexById($countries);
         $langIndex = $this->indexById($langs);
         $titleIndex = $this->indexById($titles);
         $groupIndex = $this->indexById($groups);
         $tagIndex = $this->indexById($tags);
+        $salesRepIndex = $this->indexById($salesReps);
 
         return [
             'is_empty' => $filters->isEmpty(),
             'has_any_filter' => !$filters->isEmpty() || $filters->search !== '' || $filters->period !== CustomerFilters::PERIOD_ALL,
             'advanced_count' => $this->countAdvancedFilters($filters),
-            'active_chips' => $this->buildActiveChips($filters, $countryIndex, $langIndex, $titleIndex, $groupIndex, $tagIndex, $locale),
+            'active_chips' => $this->buildActiveChips($filters, $countryIndex, $langIndex, $titleIndex, $groupIndex, $tagIndex, $salesRepIndex, $locale),
             'clear_all_url' => $this->urls->generate(self::LIST_ROUTE),
 
             'country_options' => $countries,
@@ -65,6 +67,7 @@ final readonly class CustomerFilterPresenter
             'title_options' => $titles,
             'group_options' => $groups,
             'tag_options' => $tags,
+            'sales_rep_options' => $salesReps,
             'company_filter_visible' => $this->companyLinks->isVisible(),
             'company_options' => $this->companyLinks->isVisible() ? $this->companyOptions($filters->companyId) : [],
             'selected_company_name' => $this->companyLinks->isVisible() && null !== $filters->companyId ? $this->catalog->companyName($filters->companyId) : '',
@@ -81,6 +84,7 @@ final readonly class CustomerFilterPresenter
             'selected_title_ids' => $filters->titleIds,
             'selected_group_ids' => $filters->groupIds,
             'selected_tag_ids' => $filters->tagIds,
+            'selected_sales_rep_ids' => $filters->salesRepIds,
             'newsletter_value' => $this->triStateValue($filters->newsletter),
             'guest_value' => $this->triStateValue($filters->guest),
             'vat_verified_value' => $this->triStateValue($filters->vatVerified),
@@ -109,6 +113,8 @@ final readonly class CustomerFilterPresenter
      * @param array<int, array{id: int, title: string, code: string}>              $langIndex
      * @param array<int, array{id: int, title: string}>                            $titleIndex
      * @param array<int, array{id: int, title: string}>                            $groupIndex
+     * @param array<int, array{id: int, title: string}>                            $tagIndex
+     * @param array<int, array{id: int, title: string}>                            $salesRepIndex
      *
      * @return list<array{key: string, label: string, value: string, remove_url: string}>
      */
@@ -119,6 +125,7 @@ final readonly class CustomerFilterPresenter
         array $titleIndex,
         array $groupIndex,
         array $tagIndex,
+        array $salesRepIndex,
         string $locale,
     ): array {
         $chips = [];
@@ -229,6 +236,15 @@ final readonly class CustomerFilterPresenter
                 CustomerFilters::KEY_TAG_IDS,
                 $this->translator->trans('Tags'),
                 $this->joinTitles($filters->tagIds, $tagIndex),
+            );
+        }
+
+        if ($filters->salesRepIds !== []) {
+            $chips[] = $this->chip(
+                $filters,
+                CustomerFilters::KEY_SALES_REP_IDS,
+                $this->translator->trans('Sales rep'),
+                $this->joinTitles($filters->salesRepIds, $salesRepIndex),
             );
         }
 
@@ -496,6 +512,9 @@ final readonly class CustomerFilterPresenter
             ++$count;
         }
         if ($filters->tagIds !== []) {
+            ++$count;
+        }
+        if ($filters->salesRepIds !== []) {
             ++$count;
         }
         if ($filters->inCompany !== null || $filters->companyId !== null) {

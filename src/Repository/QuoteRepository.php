@@ -15,8 +15,10 @@ declare(strict_types=1);
 namespace BackOfficeDefaultTwigBundle\Repository;
 
 use BackOfficeDefaultTwigBundle\Service\Quote\QuoteFilters;
+use BackOfficeDefaultTwigBundle\Service\Sales\PortfolioAccess;
 use Propel\Runtime\ActiveQuery\Criteria;
 use Psr\Clock\ClockInterface;
+use Thelia\Model\Map\QuoteTableMap;
 use Thelia\Model\Order;
 use Thelia\Model\OrderQuery;
 use Thelia\Model\Quote;
@@ -47,12 +49,24 @@ final readonly class QuoteRepository
 
     public function __construct(
         private ClockInterface $clock,
+        private ?PortfolioAccess $portfolio = null,
     ) {
     }
 
     public function find(int $quoteId): ?Quote
     {
-        return $quoteId > 0 ? QuoteQuery::create()->findPk($quoteId) : null;
+        if ($quoteId <= 0) {
+            return null;
+        }
+
+        $quote = QuoteQuery::create()->findPk($quoteId);
+
+        // A quote of a customer out of the portfolio does not exist for the administrator.
+        if (null !== $quote) {
+            $this->portfolio?->assertReaches((int) $quote->getCustomerId());
+        }
+
+        return $quote;
     }
 
     /**
@@ -68,6 +82,7 @@ final readonly class QuoteRepository
             ->addJoinCondition('QuoteRevision', 'QuoteRevision.Number = Quote.CurrentRevision');
 
         $filters->applyTo($query, $this->today());
+        $this->portfolio?->restrict($query, QuoteTableMap::COL_CUSTOMER_ID);
 
         $total = (clone $query)->count();
         $lastPage = max(1, (int) ceil($total / self::PAGE_SIZE));
