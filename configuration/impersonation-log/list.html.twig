@@ -1,0 +1,111 @@
+{% extends '@BackOfficeDefaultTwig/base.html.twig' %}
+
+{% block title %}{{ 'Impersonation log'|trans }}{% endblock %}
+{% block body_testid %}configuration-impersonation-log{% endblock %}
+
+{% block breadcrumb %}
+    <nav aria-label="breadcrumb" class="mb-3">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="{{ path('admin.home') }}">{{ 'Home'|trans }}</a></li>
+            <li class="breadcrumb-item"><a href="{{ path('admin.configuration.index') }}">{{ 'Configuration'|trans }}</a></li>
+            <li class="breadcrumb-item active" aria-current="page">{{ 'Impersonation log'|trans }}</li>
+        </ol>
+    </nav>
+{% endblock %}
+
+{% block content %}
+    <div class="container-fluid" data-testid="impersonation-log-page">
+        <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-3">
+            <h1 class="h3 mb-0">{{ 'Impersonation log'|trans }}</h1>
+            {% if export_url %}
+                <a href="{{ export_url }}" class="btn btn-outline-primary" data-testid="impersonation-log-export"><i class="bi bi-download" aria-hidden="true"></i> {{ 'Export'|trans }}</a>
+            {% endif %}
+        </div>
+
+        <p class="text-muted">{{ 'The times an administrator acted on behalf of a customer, the latest first.'|trans }}</p>
+
+        <form method="get" action="{{ path(route) }}" class="row g-2 mb-3" data-testid="impersonation-log-filters">
+            {% if route_params.customer_id is defined %}<input type="hidden" name="customer_id" value="{{ route_params.customer_id }}">{% endif %}
+            <div class="col-md-3">
+                <label class="form-label" for="impersonation-log-admin">{{ 'Sales representative'|trans }}</label>
+                <select name="admin_id" id="impersonation-log-admin" class="form-select" data-testid="impersonation-log-admin">
+                    <option value="">{{ 'All'|trans }}</option>
+                    {% for id, login in administrators %}
+                        <option value="{{ id }}"{% if admin_id == id %} selected{% endif %}>{{ login }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label" for="impersonation-log-from">{{ 'Started from'|trans }}</label>
+                <input type="date" name="from" id="impersonation-log-from" class="form-control" value="{{ from }}" data-testid="impersonation-log-from">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label" for="impersonation-log-to">{{ 'Started until'|trans }}</label>
+                <input type="date" name="to" id="impersonation-log-to" class="form-control" value="{{ to }}" data-testid="impersonation-log-to">
+            </div>
+            <div class="col-md-3 d-flex align-items-end gap-2">
+                <button type="submit" class="btn btn-primary">{{ 'Filter'|trans }}</button>
+                <a href="{{ path(route) }}" class="btn btn-outline-secondary" data-testid="impersonation-log-reset">{{ 'Reset'|trans }}</a>
+            </div>
+        </form>
+
+        <div class="mb-3" data-testid="impersonation-log-customer-picker">
+            <form method="get" action="{{ path(route) }}" class="row g-2 align-items-end" data-testid="impersonation-log-customer-search">
+                {% for key, value in route_params|filter((value, key) => key != 'customer_id') %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+                <div class="col-md-6">
+                    <label class="form-label" for="impersonation-log-customer-search-input">{{ 'Find a customer (name, e-mail or reference)'|trans }}</label>
+                    <input type="search" id="impersonation-log-customer-search-input" name="customer_search" class="form-control" value="{{ customer_search }}" minlength="{{ search_minimum }}" autocomplete="off">
+                </div>
+                <div class="col-md-2"><button type="submit" class="btn btn-outline-secondary w-100">{{ 'Search'|trans }}</button></div>
+                {% if customer_filter %}
+                    <div class="col-md-4">
+                        <span class="badge text-bg-light border" data-testid="impersonation-log-customer-filter">{{ 'Customer'|trans }}: {{ customer_filter }}
+                            <a href="{{ path(route, route_params|filter((value, key) => key != 'customer_id')) }}" class="ms-1" aria-label="{{ 'Clear the customer filter'|trans }}"><i class="bi bi-x-lg" aria-hidden="true"></i></a>
+                        </span>
+                    </div>
+                {% endif %}
+            </form>
+            {% if customer_search_too_short %}
+                <p class="text-warning small mt-2">{{ 'Type at least %minimum% characters.'|trans({'%minimum%': search_minimum}) }}</p>
+            {% elseif customer_search != '' %}
+                <ul class="list-group mt-2" data-testid="impersonation-log-customer-results">
+                    {% for found in customer_results %}
+                        <li class="list-group-item">
+                            <a href="{{ path(route, route_params|merge({customer_id: found.id})) }}" data-testid="impersonation-log-customer-pick-{{ found.id }}">{{ found.label }}</a>
+                        </li>
+                    {% else %}
+                        <li class="list-group-item text-muted">{{ 'No customer matches.'|trans }}</li>
+                    {% endfor %}
+                </ul>
+            {% endif %}
+        </div>
+
+        <p class="text-body-secondary" data-testid="impersonation-log-summary">{{ '%count% impersonation(s)'|trans({'%count%': total}) }}</p>
+
+        {{ component('BoDataTable', {
+            id: 'impersonation-log',
+            columns: [
+                column('started_at', 'Started at'|trans),
+                column('ended_at', 'Ended at'|trans, hideBelow: 'lg'),
+                column('admin', 'Sales representative'|trans),
+                column_html('customer_html', 'Customer'|trans),
+                column_badge('end_state', 'End reason'|trans, state_badges, labelKey: 'end_label'),
+                column('ip_address', 'IP address'|trans, hideBelow: 'xl', leftToRight: true),
+                column('orders_count', 'Orders'|trans, 'end', leftToRight: true),
+            ],
+            rows: rows,
+            emptyMessage: 'No impersonation matches the current filters.'|trans,
+        }) }}
+
+        {% if last_page > 1 %}
+            {{ component('BoPagination', {
+                route: route,
+                currentPage: current_page,
+                lastPage: last_page,
+                routeParams: route_params,
+                ariaLabel: 'Impersonation log pagination'|trans,
+                testid: 'impersonation-log-pagination',
+            }) }}
+        {% endif %}
+    </div>
+{% endblock %}

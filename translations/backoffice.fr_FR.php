@@ -5244,4 +5244,5 @@ return [
     'All sales of the period' => 'Toutes les ventes de la période',
     'Threshold' => 'Seuil',
     'National' => 'National',
+    'See when an administrator acted on behalf of a customer, and the orders they placed.' => 'Voyez quand un administrateur a agi au nom d\'un client, et les commandes passées pendant ce temps.',
 ];

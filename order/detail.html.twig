@@ -585,6 +585,9 @@
                             {% if customer.email %}
                                 <p class="mb-0"><a href="mailto:{{ customer.email }}" data-testid="order-customer-email">{{ customer.email }}</a></p>
                             {% endif %}
+                            {% if placed_by %}
+                                <p class="mb-0 mt-2 text-muted" data-testid="order-placed-by">{{ 'Placed by'|trans }}: {% if placed_by.deleted %}{{ 'Deleted administrator #%id%'|trans({'%id%': placed_by.admin_id}) }}{% else %}<strong>{{ placed_by.name }}</strong>{% endif %}</p>
+                            {% endif %}
                             {{ safe_hook('order-edit.customer-information-bottom', { order_id: order.id, customer_id: customer.id }) }}
                         </div>
                     </div>

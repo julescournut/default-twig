@@ -16,12 +16,13 @@ namespace BackOfficeDefaultTwigBundle\Service\Order;
 
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Thelia\Domain\Order\Service\OrderTrackingUrlResolver;
+use Thelia\Model\AdminQuery;
 use Thelia\Model\ModuleQuery;
 use Thelia\Model\Order;
 use Thelia\Model\OrderConsent;
-use Thelia\Model\OrderProduct;
 use Thelia\Model\OrderCoupon;
 use Thelia\Model\OrderPaymentPartQuery;
+use Thelia\Model\OrderProduct;
 use Thelia\Model\OrderStatusQuery;
 
 final readonly class OrderDetailContextBuilder
@@ -119,6 +120,8 @@ final readonly class OrderDetailContextBuilder
             ];
         }
 
+        $placedBy = $this->placedBy($order);
+
         $statusModel = OrderStatusQuery::create()->findPk((int) $order->getStatusId());
         $statusModel?->setLocale($locale);
 
@@ -181,6 +184,7 @@ final readonly class OrderDetailContextBuilder
             ],
             'weight' => $weight,
             'customer' => $customer,
+            'placed_by' => $placedBy,
             // A deleted module leaves module_id at 0 and the title on the order, frozen when
             // the module went away.
             'payment' => [
@@ -222,6 +226,31 @@ final readonly class OrderDetailContextBuilder
                 'color' => (string) ($statusModel->getColor() ?: self::FALLBACK_STATUS_COLOR),
             ],
         ];
+    }
+
+    /**
+     * The sales representative who placed the order for the customer, null for an order the customer
+     * placed. The order keeps the id only: an administrator deleted since is named by it.
+     *
+     * @return array{admin_id: int, name: string, deleted: bool}|null
+     */
+    private function placedBy(Order $order): ?array
+    {
+        $adminId = $order->getPlacedByAdminId();
+
+        if (null === $adminId) {
+            return null;
+        }
+
+        $admin = AdminQuery::create()->findPk($adminId);
+
+        if (null === $admin) {
+            return ['admin_id' => $adminId, 'name' => '', 'deleted' => true];
+        }
+
+        $name = trim((string) $admin->getFirstname().' '.(string) $admin->getLastname());
+
+        return ['admin_id' => $adminId, 'name' => '' !== $name ? $name : (string) $admin->getLogin(), 'deleted' => false];
     }
 
     private function estimateDiscountTax(float $discount, float $subtotalHt, float $subtotalTaxes): float
