@@ -365,6 +365,15 @@ final class AdministratorController
             ),
         ];
 
+        $actions[] = new RowAction(
+            kind: 'custom',
+            label: $this->translator->trans('Portfolio'),
+            href: $this->urls->generate('admin.configuration.administrators.portfolio.view', ['administratorId' => $id]),
+            grantedAttribute: AccessManager::VIEW,
+            grantedSubject: self::RESOURCE,
+            inMenu: true,
+        );
+
         if ($id === $currentAdminId) {
             $actions[] = new RowAction(
                 kind: 'custom',

@@ -1,0 +1,176 @@
+{% extends '@BackOfficeDefaultTwig/base.html.twig' %}
+
+{% set base_params = { administratorId: administrator.id } %}
+{% set can_update = is_granted('UPDATE', 'admin.configuration.administrator') %}
+
+{% block title %}{{ 'Portfolio'|trans }} - {{ administrator.login }}{% endblock %}
+{% block body_testid %}administrator-portfolio{% endblock %}
+
+{% block breadcrumb %}
+    <nav aria-label="breadcrumb" class="mb-3">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="{{ path('admin.home') }}">{{ 'Home'|trans }}</a></li>
+            <li class="breadcrumb-item"><a href="{{ path('admin.configuration.index') }}">{{ 'Configuration'|trans }}</a></li>
+            <li class="breadcrumb-item"><a href="{{ path('admin.configuration.administrators.view') }}">{{ 'Administrators'|trans }}</a></li>
+            <li class="breadcrumb-item active" aria-current="page">{{ administrator.login }}</li>
+        </ol>
+    </nav>
+{% endblock %}
+
+{% block content %}
+    <div class="container-fluid" data-testid="administrator-portfolio-page">
+        <h1 class="h3 mb-3">
+            {{ administrator.firstname }} {{ administrator.lastname }}
+            <small class="text-muted">{{ administrator.login }}</small>
+        </h1>
+
+        <ul class="nav nav-tabs mb-3" data-testid="administrator-tabs">
+            <li class="nav-item">
+                <a class="nav-link" href="{{ path('admin.configuration.administrators.view', { edit: administrator.id }) }}" data-testid="administrator-tab-details">{{ 'Details'|trans }}</a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link active" aria-current="page" href="{{ path('admin.configuration.administrators.portfolio.view', base_params) }}" data-testid="administrator-tab-portfolio">{{ 'Portfolio'|trans }} <span class="badge text-bg-light border">{{ total }}</span></a>
+            </li>
+        </ul>
+
+        <div class="card mb-3" data-testid="portfolio-marker">
+            <div class="card-body d-flex flex-wrap gap-3 justify-content-between align-items-center">
+                <div>
+                    <div class="fw-semibold">
+                        {{ 'Sales representative'|trans }}
+                        {% if is_sales_rep %}
+                            <span class="badge text-bg-success align-middle" data-testid="portfolio-marker-state">{{ 'Yes'|trans }}</span>
+                        {% else %}
+                            <span class="badge text-bg-secondary align-middle" data-testid="portfolio-marker-state">{{ 'No'|trans }}</span>
+                        {% endif %}
+                    </div>
+                    <p class="text-muted small mb-0">{{ 'A sales representative only reaches the customers of their portfolio, and the orders and quotes of these customers. An administrator who is not marked reaches every customer.'|trans }}</p>
+                </div>
+                {% if can_update %}
+                    <form method="post" action="{{ path('admin.configuration.administrators.portfolio.mark', base_params) }}" class="m-0" data-testid="portfolio-marker-form">
+                        <input type="hidden" name="_token" value="{{ assignToken() }}">
+                        <input type="hidden" name="is_sales_rep" value="{{ is_sales_rep ? '0' : '1' }}">
+                        <button type="submit" class="btn {{ is_sales_rep ? 'btn-outline-secondary' : 'btn-primary' }}" data-testid="portfolio-marker-submit">
+                            {{ is_sales_rep ? 'Stop being a sales representative'|trans : 'Mark as a sales representative'|trans }}
+                        </button>
+                    </form>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="card mb-3" data-testid="portfolio-assignments">
+            <div class="card-header fw-semibold">{{ 'Assignments'|trans }}</div>
+            <div class="card-body">
+                {{ component('BoDataTable', {
+                    id: 'portfolio-assignments',
+                    columns: [
+                        column_text('type', 'Type'|trans),
+                        column_html('target_html', 'Assigned to'|trans),
+                        column_actions('_actions', 'Actions'|trans),
+                    ],
+                    rows: rows,
+                    emptyMessage: 'Nothing is assigned yet.'|trans,
+                }) }}
+                {{ component('BoPagination', {
+                    route: 'admin.configuration.administrators.portfolio.view',
+                    currentPage: current_page,
+                    lastPage: last_page,
+                    routeParams: base_params|merge({ customer_q: customer_term, company_q: company_term }),
+                    ariaLabel: 'Assignments pagination'|trans,
+                    testid: 'portfolio-pagination',
+                }) }}
+            </div>
+        </div>
+
+        {% if can_update %}
+            <div class="row g-3 mb-3">
+                <div class="col-lg-6">
+                    <div class="card h-100" data-testid="portfolio-add-group">
+                        <div class="card-header fw-semibold">{{ 'Add a customer group'|trans }}</div>
+                        <div class="card-body">
+                            <form method="post" action="{{ path('admin.configuration.administrators.portfolio.assign-group', base_params) }}" class="d-flex gap-2" data-testid="portfolio-group-form">
+                                <input type="hidden" name="_token" value="{{ assignToken() }}">
+                                <label class="visually-hidden" for="portfolio-group">{{ 'Customer group'|trans }}</label>
+                                <select class="form-select" id="portfolio-group" name="customer_group_id" required>
+                                    <option value="">{{ 'Choose a customer group'|trans }}</option>
+                                    {% for group in group_choices %}
+                                        <option value="{{ group.id }}">{{ group.label }}</option>
+                                    {% endfor %}
+                                </select>
+                                <button type="submit" class="btn btn-primary" data-testid="portfolio-group-submit">{{ 'Add'|trans }}</button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-lg-6">
+                    <div class="card h-100" data-testid="portfolio-add-company">
+                        <div class="card-header fw-semibold">{{ 'Add a company'|trans }}</div>
+                        <div class="card-body">
+                            <form method="get" action="{{ path('admin.configuration.administrators.portfolio.view', base_params) }}" class="d-flex gap-2 mb-2" data-testid="portfolio-company-search">
+                                <input type="hidden" name="customer_q" value="{{ customer_term }}">
+                                <label class="visually-hidden" for="portfolio-company-q">{{ 'Search a company'|trans }}</label>
+                                <input type="search" class="form-control" id="portfolio-company-q" name="company_q" value="{{ company_term }}" minlength="{{ search_minimum }}" placeholder="{{ 'Name or SIRET, 3 characters at least'|trans }}">
+                                <button type="submit" class="btn btn-outline-secondary">{{ 'Search'|trans }}</button>
+                            </form>
+                            {% if company_term is not empty and company_results is empty %}
+                                <p class="text-muted small mb-0" data-testid="portfolio-company-empty">{{ 'No company found. Type 3 characters at least.'|trans }}</p>
+                            {% endif %}
+                            {% for company in company_results %}
+                                <form method="post" action="{{ path('admin.configuration.administrators.portfolio.assign-company', base_params) }}" class="d-flex gap-2 align-items-center justify-content-between border-top py-1" data-testid="portfolio-company-{{ company.id }}">
+                                    <input type="hidden" name="_token" value="{{ assignToken() }}">
+                                    <input type="hidden" name="company_id" value="{{ company.id }}">
+                                    <span>{{ company.name }}{% if company.siret is not empty %} <small class="text-muted">{{ company.siret }}</small>{% endif %}</span>
+                                    <button type="submit" class="btn btn-sm btn-primary">{{ 'Add'|trans }}</button>
+                                </form>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card mb-3" data-testid="portfolio-add-customers">
+                <div class="card-header fw-semibold">{{ 'Add customers'|trans }}</div>
+                <div class="card-body">
+                    <form method="get" action="{{ path('admin.configuration.administrators.portfolio.view', base_params) }}" class="d-flex gap-2 mb-2" data-testid="portfolio-customer-search">
+                        <input type="hidden" name="company_q" value="{{ company_term }}">
+                        <label class="visually-hidden" for="portfolio-customer-q">{{ 'Search a customer'|trans }}</label>
+                        <input type="search" class="form-control" id="portfolio-customer-q" name="customer_q" value="{{ customer_term }}" minlength="{{ search_minimum }}" placeholder="{{ 'Name, email or reference, 3 characters at least'|trans }}">
+                        <button type="submit" class="btn btn-outline-secondary">{{ 'Search'|trans }}</button>
+                    </form>
+                    {% if customer_term is not empty and customer_results is empty %}
+                        <p class="text-muted small mb-0" data-testid="portfolio-customer-empty">{{ 'No customer found. Type 3 characters at least.'|trans }}</p>
+                    {% endif %}
+                    {% if customer_results is not empty %}
+                        <form method="post" action="{{ path('admin.configuration.administrators.portfolio.assign-customers', base_params) }}" data-testid="portfolio-customers-form">
+                            <input type="hidden" name="_token" value="{{ assignToken() }}">
+                            <ul class="list-unstyled mb-2">
+                                {% for customer in customer_results %}
+                                    <li class="border-top py-1">
+                                        <label class="d-flex gap-2 align-items-center mb-0">
+                                            <input type="checkbox" class="form-check-input mt-0" name="customer_ids[]" value="{{ customer.id }}" data-testid="portfolio-customer-{{ customer.id }}">
+                                            <span>{{ customer.label }}</span>
+                                        </label>
+                                    </li>
+                                {% endfor %}
+                            </ul>
+                            <p class="text-muted small">{{ 'The search shows 20 customers at most: refine it to reach the others.'|trans }}</p>
+                            <button type="submit" class="btn btn-primary" data-testid="portfolio-customers-submit">{{ 'Add the selected customers'|trans }}</button>
+                        </form>
+                    {% endif %}
+                </div>
+            </div>
+
+            {{ component('BoConfirmDialog', {
+                id: 'portfolio-unassign-modal',
+                title: 'Remove from the portfolio',
+                formAction: path('admin.configuration.administrators.portfolio.unassign', base_params),
+                message: 'Do you really want to remove this assignment? The customers it covered are no longer reached by this administrator, unless another assignment covers them.',
+                confirmLabel: 'Remove',
+                testid: 'portfolio-unassign',
+                prefillTrigger: 'data-assignment-id',
+                prefillInput: 'assignment_id',
+            }) }}
+        {% endif %}
+    </div>
+{% endblock %}
