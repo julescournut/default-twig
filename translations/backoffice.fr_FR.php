@@ -4111,6 +4111,7 @@ return [
     'No matching company.' => 'Aucune société correspondante.',
     'Any company: search by name or SIRET…' => 'Toutes les sociétés : rechercher par nom ou SIRET…',
     'Placed by' => 'Passée par',
+    'Placed by:' => 'Passée par :',
     'Lowercase letters, digits, dots, dashes and underscores. It cannot change once the role exists.' => 'Minuscules, chiffres, points, tirets et soulignés. Il ne change plus une fois le rôle créé.',
     'Permission' => 'Permission',
     'Granted' => 'Accordée',
