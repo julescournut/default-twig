@@ -54,6 +54,14 @@
                         </button>
                     </form>
                 {% endif %}
+                {% if can_impersonate_customer(customer) %}
+                    <button type="button" class="btn btn-sm btn-outline-primary"
+                            data-bs-toggle="modal" data-bs-target="#customer-impersonate-modal"
+                            data-customer-id="{{ customer.id }}"
+                            data-testid="customer-impersonate-button">
+                        <i class="bi bi-person-badge" aria-hidden="true"></i> {{ 'View the shop as this customer'|trans }}
+                    </button>
+                {% endif %}
                 {# A module opening an order for the customer puts its button here. #}
                 {{ safe_hook('customer-edit.actions', { customer_id: customer.id, location: 'customer-edit-actions' }) }}
                 {% include '@BackOfficeDefaultTwig/_prev_next_buttons.html.twig' with {
@@ -638,6 +646,22 @@
             testid: 'customer-anonymize',
             hook: 'customer.anonymize-form',
             hookContext: { customer_id: customer.id, location: 'customer_anonymize_form' },
+            prefillTrigger: 'data-customer-id',
+            prefillInput: 'customer_id',
+        }) }}
+    {% endif %}
+
+    {% if can_impersonate_customer(customer) %}
+        {{ component('BoConfirmDialog', {
+            id: 'customer-impersonate-modal',
+            title: 'View the shop as this customer',
+            formAction: path('admin.customer.impersonate'),
+            message: 'You will browse the shop signed in as this customer, with a banner on every page, until you take your identity back. The start, the end and every order placed are logged and the customer is told by e-mail of an order placed on their behalf. Changing their password, e-mail address or identity, exporting their personal data and signing in to another account are refused.',
+            confirmLabel: 'View the shop',
+            confirmIcon: 'bi-person-badge',
+            variant: 'primary',
+            token: true,
+            testid: 'customer-impersonate',
             prefillTrigger: 'data-customer-id',
             prefillInput: 'customer_id',
         }) }}
