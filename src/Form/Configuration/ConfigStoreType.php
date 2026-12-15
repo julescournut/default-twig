@@ -14,6 +14,7 @@ declare(strict_types=1);
 
 namespace BackOfficeDefaultTwigBundle\Form\Configuration;
 
+use BackOfficeDefaultTwigBundle\Service\Configuration\OneStopShopContext;
 use BackOfficeDefaultTwigBundle\Service\Configuration\VisitorCountryContext;
 use BackOfficeDefaultTwigBundle\Service\Dashboard\DashboardStatsProvider;
 use Symfony\Component\Form\AbstractType;
@@ -42,11 +43,15 @@ use Thelia\Domain\Catalog\Stock\StockReservationScope;
 use Thelia\Domain\Catalog\Stock\StockSettings;
 use Thelia\Domain\Checkout\Enum\GuestCheckoutMode;
 use Thelia\Domain\Legal\CompanyIdentifier;
+use Thelia\Domain\Localization\Service\EuropeanUnionCountries;
 use Thelia\Domain\Localization\VisitorCountry\VisitorCountryMode;
 use Thelia\Domain\Localization\VisitorCountry\VisitorCountrySource;
 use Thelia\Domain\Media\Video\VideoProvider;
 use Thelia\Domain\Pricing\PriceVisibility\PriceDisplayMode;
 use Thelia\Domain\Taxation\Enum\VatExemptionMode;
+use Thelia\Domain\Taxation\Enum\VatRegime;
+use Thelia\Domain\Taxation\OneStopShop\OneStopShopThreshold;
+use Thelia\Model\CountryQuery;
 
 final class ConfigStoreType extends AbstractType
 {
@@ -311,6 +316,28 @@ final class ConfigStoreType extends AbstractType
             $this->addVisitorCountryFields($builder);
         }
 
+        if (OneStopShopContext::coreHasOneStopShop()) {
+            $builder
+                ->add(VatRegime::CONFIG_KEY, ChoiceType::class, [
+                    'constraints' => [new NotBlank()],
+                    'label' => $this->translator->trans('VAT regime for consumers of other member states'),
+                    'help' => $this->translator->trans('A declaration to your tax office: changing it changes the VAT of the next orders. Under the one-stop shop, give each member state a tax in your tax rules.'),
+                    'choices' => [
+                        $this->translator->trans('Per country tax rules — the taxes of the delivery country in your tax rules') => VatRegime::PER_COUNTRY_RULES->value,
+                        $this->translator->trans('National — the VAT of the shop country, below the yearly threshold') => VatRegime::NATIONAL->value,
+                        $this->translator->trans('One-stop shop (OSS) — the VAT of the consumer country') => VatRegime::ONE_STOP_SHOP->value,
+                    ],
+                    'placeholder' => false,
+                ])
+                ->add(OneStopShopThreshold::CONFIG_KEY, NumberType::class, [
+                    'constraints' => [new NotBlank(), new Range(min: 1)],
+                    'label' => $this->translator->trans('Yearly threshold of the sales to consumers of other member states, excluding VAT'),
+                    'help' => $this->translator->trans('The one-stop shop screen warns when the sales of the year approach it and when they cross it. Crossing it changes no VAT by itself.'),
+                    'scale' => 2,
+                    'html5' => true,
+                ]);
+        }
+
         // The model data of every company identifier is the string stored in the config table:
         // normalizing here, and not in the controller, lets the constraints above run on the
         // normalized value, so that "fr 40 303 265 045" is accepted and stored as "FR40303265045".
@@ -348,6 +375,7 @@ final class ConfigStoreType extends AbstractType
                 'csrf_token_id' => 'admin.config-store',
                 'constraints' => [
                     new Callback($this->checkVatExemption(...)),
+                    new Callback($this->checkVatRegime(...)),
                     new Callback($this->checkVisitorCountry(...)),
                 ],
             ]);
@@ -469,6 +497,28 @@ final class ConfigStoreType extends AbstractType
 
         $context
             ->buildViolation($this->translator->trans('The SIRET number must contain 14 digits and its checksum must be valid.'))
+            ->addViolation();
+    }
+
+    /**
+     * The national regime and the one-stop shop are rules of the European Union: a shop
+     * established elsewhere has neither.
+     */
+    public function checkVatRegime(mixed $value, ExecutionContextInterface $context): void
+    {
+        if (!OneStopShopContext::coreHasOneStopShop() || !\is_array($value) || VatRegime::PER_COUNTRY_RULES->value === ($value[VatRegime::CONFIG_KEY] ?? VatRegime::PER_COUNTRY_RULES->value)) {
+            return;
+        }
+
+        $country = CountryQuery::create()->findPk((int) ($value['store_country'] ?? 0));
+
+        if (null !== $country && (new EuropeanUnionCountries())->isMember((string) $country->getIsoalpha2())) {
+            return;
+        }
+
+        $context
+            ->buildViolation($this->translator->trans('The national regime and the one-stop shop are for a shop established in the European Union.'))
+            ->atPath('children['.VatRegime::CONFIG_KEY.']')
             ->addViolation();
     }
 

@@ -47,6 +47,7 @@
         title: 'Taxes and accounting'|trans,
         items: [
             { route: 'admin.configuration.taxes-rules.list', label: 'Tax rules'|trans, description: 'Choose which taxes apply to your products, country by country.'|trans, icon: 'bi-receipt', resource: 'admin.configuration.tax-rule' },
+            { route: 'admin.configuration.one-stop-shop.view', label: 'One-stop shop'|trans, description: 'Follow the yearly threshold of the sales to consumers of other member states, and get the VAT of a quarter by country.'|trans, icon: 'bi-globe-europe-africa', resource: 'admin.configuration.tax', enabled: one_stop_shop ?? false },
             { route: 'admin.accounting.edit', label: 'Accounting'|trans, description: 'Enter the accounts your invoices are booked on, for the accounting exports.'|trans, icon: 'bi-journal-text', resource: 'admin.configuration' },
         ],
     },

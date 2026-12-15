@@ -57,6 +57,10 @@
                             </div>
 
                             {{ form_row(form.vat_exemption_mode) }}
+                            {% if form.vat_regime is defined %}
+                                {{ form_row(form.vat_regime, { attr: { 'data-testid': 'store-vat-regime' } }) }}
+                                {{ form_row(form.oss_threshold, { attr: { 'data-testid': 'store-oss-threshold' } }) }}
+                            {% endif %}
 
                             {{ form_row(form.store_legal_mentions) }}
                         </div>

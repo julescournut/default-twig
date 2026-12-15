@@ -79,6 +79,8 @@ final class BackOfficeDefaultTwigBundle extends AbstractBundle
                 ...(class_exists(\Thelia\Domain\Purchasing\Replenishment\ReplenishmentCalculator::class) ? [] : [$resourcePath.'/Controller/Purchasing/ReplenishmentController.php', $resourcePath.'/Service/Purchasing/ReplenishmentScreen.php']),
                 // The overstock report needs the calculator of the core, which may come later than the suppliers.
                 ...(class_exists(\Thelia\Domain\Purchasing\Replenishment\OverstockCalculator::class) ? [] : [$resourcePath.'/Controller/Reporting/OverstockReportController.php', $resourcePath.'/Service/Purchasing/OverstockScreens.php']),
+                // The one-stop shop screen needs the VAT regime of the core.
+                ...(Service\Configuration\OneStopShopContext::coreHasOneStopShop() ? [] : [$resourcePath.'/Controller/Configuration/OneStopShopController.php', $resourcePath.'/Service/Taxation/', $resourcePath.'/EventListener/OneStopShopThresholdCacheListener.php', $resourcePath.'/Repository/TaxRuleCoverageRepository.php']),
             ])
             ->autowire()
             ->autoconfigure();

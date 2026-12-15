@@ -7,6 +7,7 @@
 {% block content %}
     <div class="container-fluid" data-testid="dashboard">
         {{ safe_hook('home.top') }}
+        {{ component('BoOneStopShopNotice') }}
 
         <h1 class="h3 mb-3">{{ 'Dashboard'|trans }}</h1>
 

@@ -1,0 +1,165 @@
+{% extends '@BackOfficeDefaultTwig/base.html.twig' %}
+
+{#
+    The one-stop shop (OSS): the threshold of the year and the VAT of a period by country.
+
+    Expects (OneStopShopScreen::view()):
+      - regime:          per_country_rules | national | one_stop_shop
+      - in_union:        whether the shop is in the European Union
+      - threshold:       { year, state, sales, threshold, remaining, percent, reconstituted }, null out of the Union
+      - period:          { from, to, quarters: list of { label, from, to, active } }
+      - rows:            rows of the table, by scope, country, then rate
+      - totals:          { taxable, tax, declared_taxable, declared_tax }, formatted
+      - reconstituted:   pieces of the period whose country is their delivery country
+      - warnings:        what the sales journal left out
+      - uncovered_rules: list of { title, countries } under the one-stop shop
+#}
+
+{% block title %}{{ 'One-stop shop'|trans }}{% endblock %}
+{% block body_testid %}configuration-one-stop-shop{% endblock %}
+
+{% block breadcrumb %}
+    <nav aria-label="breadcrumb" class="mb-3">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="{{ path('admin.home') }}">{{ 'Home'|trans }}</a></li>
+            <li class="breadcrumb-item"><a href="{{ path('admin.configuration.index') }}">{{ 'Configuration'|trans }}</a></li>
+            <li class="breadcrumb-item active" aria-current="page">{{ 'One-stop shop'|trans }}</li>
+        </ol>
+    </nav>
+{% endblock %}
+
+{% block content %}
+    {% set regimes = {
+        per_country_rules: 'Per country tax rules'|trans,
+        national: 'National'|trans,
+        one_stop_shop: 'One-stop shop (OSS)'|trans,
+    } %}
+    <div class="container-fluid" data-testid="one-stop-shop-page">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+            <h1 class="h3 mb-0">{{ 'One-stop shop'|trans }}</h1>
+            <span class="text-muted" data-testid="one-stop-shop-regime">
+                {{ 'VAT regime: %regime%'|trans({'%regime%': regimes[regime]}) }}
+                · <a href="{{ path('admin.configuration.store.default') }}">{{ 'Change it in the store settings'|trans }}</a>
+            </span>
+        </div>
+
+        {% if uncovered_rules is not empty %}
+            <div class="alert alert-danger" role="alert" data-testid="one-stop-shop-uncovered">
+                <p class="mb-2">{{ 'Under the one-stop shop, a consumer of a member state your tax rule gives no tax for pays no VAT at all. Give these countries a tax:'|trans }}</p>
+                <ul class="mb-0">
+                    {% for rule in uncovered_rules %}
+                        <li><span class="fw-semibold">{{ rule.title }}</span> : <span dir="ltr">{{ rule.countries }}</span></li>
+                    {% endfor %}
+                </ul>
+            </div>
+        {% endif %}
+
+        {% if threshold %}
+            {% set variants = { below: 'success', approaching: 'warning', crossed: 'danger' } %}
+            {% set states = {
+                below: 'Below the threshold'|trans,
+                approaching: 'Approaching the threshold'|trans,
+                crossed: 'Threshold crossed'|trans,
+            } %}
+            <div class="card mb-4" data-testid="one-stop-shop-threshold" data-state="{{ threshold.state }}">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <span>{{ 'Threshold of %year%'|trans({'%year%': threshold.year}) }}</span>
+                    <span class="badge text-bg-{{ variants[threshold.state] }}">{{ states[threshold.state] }}</span>
+                </div>
+                <div class="card-body">
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-4">
+                            <div class="text-muted small">{{ 'Sales to consumers of other member states'|trans }}</div>
+                            <div class="fs-4 fw-semibold" dir="ltr" data-testid="one-stop-shop-sales">{{ threshold.sales }}</div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="text-muted small">{{ 'Threshold'|trans }}</div>
+                            <div class="fs-4" dir="ltr">{{ threshold.threshold }}</div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="text-muted small">{{ 'Left before the threshold'|trans }}</div>
+                            <div class="fs-4" dir="ltr" data-testid="one-stop-shop-remaining">{{ threshold.remaining }}</div>
+                        </div>
+                    </div>
+                    <div class="progress mb-3" role="progressbar" aria-label="{{ 'Threshold'|trans }}" aria-valuenow="{{ threshold.percent }}" aria-valuemin="0" aria-valuemax="100">
+                        <div class="progress-bar bg-{{ variants[threshold.state] }}" style="width: {{ threshold.percent }}%"></div>
+                    </div>
+                    <p class="text-muted small mb-0">
+                        {{ 'Counted: the invoices of the calendar year by invoice date (an order is invoiced when it is paid) less the credit notes, excluding VAT, shipping included, sent to a consumer of another member state (the delivery address, the invoice address for a product that is not shipped). Exempt sales to businesses are not counted. Crossing the threshold changes no VAT by itself: the regime is the one you chose.'|trans }}
+                    </p>
+                    {% if threshold.reconstituted > 0 %}
+                        <p class="text-muted small mb-0 mt-2">{{ '%count% invoice of the year was placed before the country of taxation was kept: its country is its delivery country.|%count% invoices of the year were placed before the country of taxation was kept: their country is their delivery country.'|trans({'%count%': threshold.reconstituted}) }}</p>
+                    {% endif %}
+                </div>
+            </div>
+        {% elseif not in_union %}
+            <div class="alert alert-info">{{ 'The shop is not established in the European Union: it has no one-stop shop threshold.'|trans }}</div>
+        {% endif %}
+
+        <div class="card mb-4">
+            <div class="card-header">{{ 'VAT by country of taxation'|trans }}</div>
+            <div class="card-body">
+                <form method="get" action="{{ path('admin.configuration.one-stop-shop.view') }}" class="row g-2 align-items-end mb-3" data-testid="one-stop-shop-period">
+                    <div class="col-auto">
+                        <label for="oss-from" class="form-label">{{ 'From'|trans }}</label>
+                        <input type="date" class="form-control" id="oss-from" name="from" value="{{ period.from }}" required>
+                    </div>
+                    <div class="col-auto">
+                        <label for="oss-to" class="form-label">{{ 'To'|trans }}</label>
+                        <input type="date" class="form-control" id="oss-to" name="to" value="{{ period.to }}" required>
+                    </div>
+                    <div class="col-auto">
+                        <button type="submit" class="btn btn-primary">{{ 'Apply'|trans }}</button>
+                    </div>
+                    <div class="col-auto d-flex flex-wrap gap-1">
+                        {% for quarter in period.quarters %}
+                            <a class="btn btn-sm {{ quarter.active ? 'btn-primary' : 'btn-outline-secondary' }}" href="{{ path('admin.configuration.one-stop-shop.view', {from: quarter.from, to: quarter.to}) }}">{{ quarter.label }}</a>
+                        {% endfor %}
+                    </div>
+                    <div class="col-auto ms-auto">
+                        <a class="btn btn-outline-primary" href="{{ path('admin.configuration.one-stop-shop.export', {from: period.from, to: period.to}) }}" data-testid="one-stop-shop-export">
+                            <i class="bi bi-download" aria-hidden="true"></i> {{ 'Export CSV'|trans }}
+                        </a>
+                    </div>
+                </form>
+
+                <p class="text-muted small">
+                    {{ 'The invoices of the period by invoice date, less their credit notes, as the sales journal books them. The rows of the other member states are what the one-stop shop return declares.'|trans }}
+                </p>
+
+                {% for warning in warnings %}
+                    <div class="alert alert-warning py-2" data-testid="one-stop-shop-warning">{{ warning }}</div>
+                {% endfor %}
+
+                {% if reconstituted > 0 %}
+                    <div class="alert alert-info py-2" data-testid="one-stop-shop-reconstituted">
+                        {{ '%count% piece of the period belongs to an order placed before the country of taxation was kept: its country is its delivery country.|%count% pieces of the period belong to orders placed before the country of taxation was kept: their country is their delivery country.'|trans({'%count%': reconstituted}) }}
+                    </div>
+                {% endif %}
+
+                {{ component('BoDataTable', {
+                    id: 'one-stop-shop',
+                    columns: [
+                        column_badge('scope', 'Sale'|trans, { domestic: 'secondary', other_member_state: 'primary', intra_community_exempt: 'info', outside_union: 'light' }, 'start', 'scope_label'),
+                        column_html('country_html', 'Country of taxation'|trans),
+                        column_text('rate', 'Rate'|trans, 'end', leftToRight: true),
+                        column_text('taxable', 'Taxable amount'|trans, 'end', leftToRight: true),
+                        column_text('tax', 'VAT'|trans, 'end', leftToRight: true),
+                        column_text('invoices', 'Invoices'|trans, 'end'),
+                        column_text('credit_notes', 'Credit notes'|trans, 'end', visibleFrom: 'lg'),
+                        column_text('reconstituted', 'Reconstituted'|trans, 'end', visibleFrom: 'lg'),
+                    ],
+                    rows: rows,
+                    emptyMessage: 'No invoice in this period.'|trans,
+                }) }}
+
+                <dl class="row mb-0 mt-3" data-testid="one-stop-shop-totals">
+                    <dt class="col-sm-4">{{ 'Other member states'|trans }}</dt>
+                    <dd class="col-sm-8"><span dir="ltr">{{ totals.declared_taxable }}</span> · {{ 'VAT'|trans }} <span dir="ltr">{{ totals.declared_tax }}</span></dd>
+                    <dt class="col-sm-4">{{ 'All sales of the period'|trans }}</dt>
+                    <dd class="col-sm-8 mb-0"><span dir="ltr">{{ totals.taxable }}</span> · {{ 'VAT'|trans }} <span dir="ltr">{{ totals.tax }}</span></dd>
+                </dl>
+            </div>
+        </div>
+    </div>
+{% endblock %}
