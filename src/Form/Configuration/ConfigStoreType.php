@@ -518,7 +518,7 @@ final class ConfigStoreType extends AbstractType
 
         $context
             ->buildViolation($this->translator->trans('The national regime and the one-stop shop are for a shop established in the European Union.'))
-            ->atPath('children['.VatRegime::CONFIG_KEY.']')
+            ->atPath('['.VatRegime::CONFIG_KEY.']')
             ->addViolation();
     }
 

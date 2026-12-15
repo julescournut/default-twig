@@ -188,6 +188,26 @@
                     </tr>
                 {% endfor %}
             </tbody>
+            {% if footerRows is not empty %}
+                {#- A total is a text in the cell of its column, with its alignment and breakpoint, so
+                    it sits under the figures it adds up; the label goes in the first column. -#}
+                <tfoot class="table-group-divider">
+                    {% for footer in footerRows %}
+                        <tr class="fw-semibold" data-testid="datatable-{{ id }}-footer">
+                            {% if reorderable %}<td></td>{% endif %}
+                            {% if maxBp %}<td class="bo-datatable__details-col d-{{ maxBp }}-none"></td>{% endif %}
+                            {% for column in columns %}
+                                <td class="text-{{ column.cellAlign }}{{ column.responsiveClass() }}{{ column.visibleFrom != 'always' ? ' d-none d-' ~ column.visibleFrom ~ '-table-cell' : '' }}" data-testid="datatable-{{ id }}-footer-{{ column.key }}">
+                                    {%- set footer_value = footer[column.key]|default(null) -%}
+                                    {%- if footer_value is not null -%}
+                                        {%- if column.options.left_to_right|default(false) -%}<span dir="ltr">{{ footer_value }}</span>{%- else -%}{{ footer_value }}{%- endif -%}
+                                    {%- endif -%}
+                                </td>
+                            {% endfor %}
+                        </tr>
+                    {% endfor %}
+                </tfoot>
+            {% endif %}
         </table>
     </div>
 </div>

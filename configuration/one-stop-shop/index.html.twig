@@ -140,7 +140,7 @@
                 {{ component('BoDataTable', {
                     id: 'one-stop-shop',
                     columns: [
-                        column_badge('scope', 'Sale'|trans, { domestic: 'secondary', other_member_state: 'primary', intra_community_exempt: 'info', outside_union: 'light' }, 'start', 'scope_label'),
+                        column_badge('scope', 'Sale'|trans, { domestic: 'secondary', other_member_state: 'primary', intra_community_exempt: 'info', outside_union: 'dark' }, 'start', 'scope_label'),
                         column_html('country_html', 'Country of taxation'|trans),
                         column_text('rate', 'Rate'|trans, 'end', leftToRight: true),
                         column_text('taxable', 'Taxable amount'|trans, 'end', leftToRight: true),
@@ -151,14 +151,11 @@
                     ],
                     rows: rows,
                     emptyMessage: 'No invoice in this period.'|trans,
+                    footerRows: [
+                        { scope: 'Other member states'|trans, taxable: totals.declared_taxable, tax: totals.declared_tax },
+                        { scope: 'All sales of the period'|trans, taxable: totals.taxable, tax: totals.tax },
+                    ],
                 }) }}
-
-                <dl class="row mb-0 mt-3" data-testid="one-stop-shop-totals">
-                    <dt class="col-sm-4">{{ 'Other member states'|trans }}</dt>
-                    <dd class="col-sm-8"><span dir="ltr">{{ totals.declared_taxable }}</span> · {{ 'VAT'|trans }} <span dir="ltr">{{ totals.declared_tax }}</span></dd>
-                    <dt class="col-sm-4">{{ 'All sales of the period'|trans }}</dt>
-                    <dd class="col-sm-8 mb-0"><span dir="ltr">{{ totals.taxable }}</span> · {{ 'VAT'|trans }} <span dir="ltr">{{ totals.tax }}</span></dd>
-                </dl>
             </div>
         </div>
     </div>

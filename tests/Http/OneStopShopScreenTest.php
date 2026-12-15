@@ -14,6 +14,7 @@ declare(strict_types=1);
 
 namespace BackOfficeDefaultTwigBundle\Tests\Http;
 
+use Symfony\Component\DomCrawler\Crawler;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 use Thelia\Core\Event\Order\OrderEvent;
 use Thelia\Core\Event\TheliaEvents;
@@ -98,6 +99,10 @@ final class OneStopShopScreenTest extends WebIntegrationTestCase
         self::assertCount(1, $row);
         self::assertStringContainsString('19 %', $row->text());
         self::assertStringContainsString('28', $row->text(), 'The VAT of 150.00 at 19%: 28.50.');
+        // The totals sit in the columns of the amounts they add up.
+        self::assertCount(2, $crawler->filter('[data-testid="datatable-one-stop-shop-footer"]'));
+        self::assertStringContainsString('150', $crawler->filter('[data-testid="datatable-one-stop-shop-footer-taxable"]')->first()->text());
+        self::assertStringContainsString('28', $crawler->filter('[data-testid="datatable-one-stop-shop-footer-tax"]')->first()->text());
     }
 
     public function testThePeriodFallsBackOnTheLastWholeQuarterWhenItCannotBeRead(): void
@@ -208,6 +213,10 @@ final class OneStopShopScreenTest extends WebIntegrationTestCase
 
         self::assertNotSame(302, $this->client->getResponse()->getStatusCode());
         self::assertSame('national', $this->storedValue(VatRegime::CONFIG_KEY));
+        // The refusal sits under the regime, not only in the banner at the top of the page.
+        $regime = (new Crawler((string) $this->client->getResponse()->getContent()))->filter('select[data-testid="store-vat-regime"]');
+        self::assertStringContainsString('is-invalid', (string) $regime->attr('class'));
+        self::assertStringContainsString('European Union', $regime->ancestors()->first()->filter('.invalid-feedback')->text());
     }
 
     private function forgetTheSalesOfTheYear(): void

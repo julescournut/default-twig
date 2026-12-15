@@ -31,6 +31,14 @@ final class DataTable
 
     public string $emptyMessage = '';
 
+    /**
+     * Total lines under the rows, keyed by column key like a row: a value is printed as text,
+     * aligned and hidden with its column, so a total sits under the figures it adds up.
+     *
+     * @var list<array<string, string>>
+     */
+    public array $footerRows = [];
+
     /** @var array<string, string> Extra HTML attributes appended to the table body (e.g. Stimulus wiring). */
     public array $tbodyAttributes = [];
 
