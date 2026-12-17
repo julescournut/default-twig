@@ -17,7 +17,9 @@ namespace BackOfficeDefaultTwigBundle\Tests\Query;
 use BackOfficeDefaultTwigBundle\Repository\CustomerRepository;
 use BackOfficeDefaultTwigBundle\Repository\OrderRepository;
 use BackOfficeDefaultTwigBundle\Service\Order\OrderAccess;
+use BackOfficeDefaultTwigBundle\Service\Sales\PortfolioAccess;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
+use Thelia\Domain\Sales\Service\PortfolioResolver;
 use Thelia\Domain\SaleUnit\Access\AdminSaleUnitScope;
 use Thelia\Model\OrderStatus;
 use Thelia\Test\FixtureFactory;
@@ -112,7 +114,7 @@ final class BoundsCacheTest extends IntegrationTestCase
 
     private function customers(?ArrayAdapter $cache): CustomerRepository
     {
-        return new CustomerRepository($this->orders($cache), new OrderAccess(new AdminSaleUnitScope()));
+        return new CustomerRepository($this->orders($cache), new OrderAccess(new AdminSaleUnitScope()), new PortfolioAccess(new PortfolioResolver()));
     }
 
     /**
