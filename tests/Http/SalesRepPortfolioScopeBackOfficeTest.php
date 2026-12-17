@@ -173,6 +173,9 @@ final class SalesRepPortfolioScopeBackOfficeTest extends WebIntegrationTestCase
         $this->client->request('GET', '/admin/order/pdf/invoice/'.$this->outsideOrder->getId().'/1');
         self::assertSame(404, $this->client->getResponse()->getStatusCode(), 'Nor does its invoice.');
 
+        $this->client->request('GET', '/admin/order/update/'.($this->outsideOrder->getId() + 100000));
+        self::assertSame(404, $this->client->getResponse()->getStatusCode(), 'An order that does not exist answers the same: the refusal does not tell a foreign order from a missing one.');
+
         $crawler = $this->client->request('GET', '/admin/orders');
         $refs = $crawler->filter('[data-testid="bo-order-ref-link"]')->each(static fn (Crawler $link): string => trim($link->text()));
         self::assertContains($this->directOrder->getRef(), $refs);

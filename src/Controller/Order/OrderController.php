@@ -181,9 +181,6 @@ final class OrderController
         }
 
         $order = $this->reachableOrder($order_id);
-        if ($order === null) {
-            return new RedirectResponse($this->urls->generate(self::LIST_ROUTE));
-        }
 
         $locale = $request->getLocale();
         $navigation = $this->orderRepository->findPreviousNext($order);
@@ -357,9 +354,6 @@ final class OrderController
         }
 
         $order = $this->reachableOrder($order_id);
-        if ($order === null) {
-            return new RedirectResponse($this->urls->generate(self::LIST_ROUTE));
-        }
 
         $statusId = (int) ($request->query->get('status_id') ?? $request->request->get('status_id', 0));
         $forced = '1' === (string) ($request->request->get('force') ?? $request->query->get('force', '0'));
@@ -421,9 +415,6 @@ final class OrderController
         }
 
         $order = $this->reachableOrder($order_id);
-        if ($order === null) {
-            return new RedirectResponse($this->urls->generate(self::LIST_ROUTE));
-        }
 
         $cancelStatus = OrderStatusQuery::getCancelledStatus();
         if ($cancelStatus === null) {
@@ -458,9 +449,6 @@ final class OrderController
         }
 
         $order = $this->reachableOrder($order_id);
-        if ($order === null) {
-            return new RedirectResponse($this->urls->generate(self::LIST_ROUTE));
-        }
 
         $event = new OrderEvent($order);
         $event->setDeliveryRef((string) ($request->query->get('delivery_ref') ?? $request->request->get('delivery_ref', '')));
@@ -493,9 +481,6 @@ final class OrderController
         }
 
         $order = $this->reachableOrder($order_id);
-        if ($order === null) {
-            return new RedirectResponse($this->urls->generate(self::LIST_ROUTE));
-        }
 
         $rawAmount = trim((string) $request->request->get('amount', ''));
         $amount = null;
@@ -571,9 +556,7 @@ final class OrderController
             return $denied;
         }
 
-        if ($this->reachableOrder($order_id) === null) {
-            return new RedirectResponse($this->urls->generate(self::LIST_ROUTE));
-        }
+        $this->reachableOrder($order_id);
 
         $detail = new RedirectResponse($this->urls->generate(self::DETAIL_ROUTE, ['order_id' => $order_id]));
         $transaction = OrderPaymentTransactionQuery::create()->filterByOrderId($order_id)->filterById($transaction_id)->findOne();
@@ -639,9 +622,6 @@ final class OrderController
         }
 
         $order = $this->reachableOrder($order_id);
-        if ($order === null) {
-            return new RedirectResponse($this->urls->generate(self::LIST_ROUTE));
-        }
 
         $detail = new RedirectResponse($this->urls->generate(self::DETAIL_ROUTE, ['order_id' => $order_id]));
         $reason = RefundReason::tryFrom((string) $request->request->get('reason', ''));
@@ -743,9 +723,6 @@ final class OrderController
         }
 
         $order = $this->reachableOrder($order_id);
-        if ($order === null) {
-            return new RedirectResponse($this->urls->generate(self::LIST_ROUTE));
-        }
 
         try {
             $this->tokens->checkToken((string) $request->request->get('_token', ''));
@@ -840,9 +817,7 @@ final class OrderController
         }
 
         // An order of another sale unit does not exist for this administrator.
-        if (null === $this->reachableOrder($order_id)) {
-            throw new NotFoundHttpException(\sprintf('Order %d not found', $order_id));
-        }
+        $this->reachableOrder($order_id);
 
         try {
             return $this->pickingSlipRenderer->respond([$order_id], 1 === $browser);
@@ -1171,13 +1146,15 @@ final class OrderController
     /**
      * The order, null when it does not exist; an order of a sale unit the administrator does not reach is a 404.
      */
-    private function reachableOrder(int $orderId): ?Order
+    /**
+     * An order that does not exist and one the administrator cannot reach answer the same 404:
+     * the refusal does not tell a foreign order from a missing one.
+     */
+    private function reachableOrder(int $orderId): Order
     {
-        $order = $this->orderRepository->findById($orderId);
-
-        if (null !== $order) {
-            $this->orderAccess->assertReaches($order);
-        }
+        $order = $this->orderRepository->findById($orderId)
+            ?? throw new NotFoundHttpException(\sprintf('Order %d not found', $orderId));
+        $this->orderAccess->assertReaches($order);
 
         return $order;
     }
