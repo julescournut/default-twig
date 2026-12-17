@@ -14,10 +14,13 @@ declare(strict_types=1);
 
 namespace BackOfficeDefaultTwigBundle\Service\Admin;
 
+use BackOfficeDefaultTwigBundle\Service\Sales\PortfolioAccess;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Thelia\Core\Security\AccessManager;
 use Thelia\Domain\DataTransfer\Export\ResourceRestrictedExportInterface;
+use Thelia\Domain\DataTransfer\Export\ShopWideExportInterface;
 use Thelia\Model\Export;
 
 /**
@@ -30,6 +33,7 @@ final readonly class ExportAccess
     public function __construct(
         private AdminAccessChecker $access,
         private AdminLogger $adminLogger,
+        private PortfolioAccess $portfolio,
     ) {
     }
 
@@ -49,6 +53,10 @@ final readonly class ExportAccess
      */
     public function check(Export $export): ?Response
     {
+        if ($this->hiddenFromSalesRep($export)) {
+            throw new NotFoundHttpException();
+        }
+
         $resource = $this->requiredResource($export);
 
         return null === $resource ? null : $this->access->check($resource, [], AccessManager::VIEW);
@@ -56,6 +64,10 @@ final readonly class ExportAccess
 
     public function mayRun(Export $export): bool
     {
+        if ($this->hiddenFromSalesRep($export)) {
+            return false;
+        }
+
         $resource = $this->requiredResource($export);
 
         return null === $resource || $this->access->canView($resource);
@@ -72,5 +84,15 @@ final readonly class ExportAccess
         }
 
         $this->adminLogger->log($resource, AccessManager::VIEW, \sprintf('Export %s launched in format %d', (string) $export->getRef(), (int) $request->request->get('serializer', 0)), (int) $export->getId());
+    }
+
+    /**
+     * An export of the whole shop that no portfolio narrows does not exist for a sales representative.
+     */
+    private function hiddenFromSalesRep(Export $export): bool
+    {
+        return $this->portfolio->isRestricted()
+            && $export->isHandlerAvailable()
+            && $export->getHandleClassInstance() instanceof ShopWideExportInterface;
     }
 }

@@ -17,6 +17,7 @@ namespace BackOfficeDefaultTwigBundle\Service\Navigation;
 use BackOfficeDefaultTwigBundle\Service\Report\CustomerReportsContext;
 use BackOfficeDefaultTwigBundle\Service\Report\SalesReportsContext;
 use BackOfficeDefaultTwigBundle\Service\Reporting\ScheduledReportsContext;
+use BackOfficeDefaultTwigBundle\Service\Sales\PortfolioAccess;
 use BackOfficeDefaultTwigBundle\Service\SearchLog\SearchLogContext;
 use BackOfficeDefaultTwigBundle\Service\Subscription\SubscriptionSupport;
 use BackOfficeDefaultTwigBundle\Twig\SidebarCountersExtension;
@@ -33,6 +34,7 @@ final class ThemeNavigationFacts implements NavigationFacts, ResetInterface
         private readonly SidebarCountersExtension $counters,
         private readonly SubscriptionSupport $subscriptions,
         private readonly BackOfficeNavigation $navigation,
+        private readonly PortfolioAccess $portfolio,
     ) {
     }
 
@@ -63,7 +65,12 @@ final class ThemeNavigationFacts implements NavigationFacts, ResetInterface
 
     public function scheduledReportsAvailable(): bool
     {
-        return ScheduledReportsContext::coreHasScheduledReports();
+        return ScheduledReportsContext::coreHasScheduledReports() && !$this->portfolio->isRestricted();
+    }
+
+    public function conversionReportAvailable(): bool
+    {
+        return !$this->portfolio->isRestricted();
     }
 
     public function returnsEnabled(): bool

@@ -29,6 +29,7 @@ use Thelia\Model\Company;
 use Thelia\Model\ConfigQuery;
 use Thelia\Model\Currency;
 use Thelia\Model\Customer;
+use Thelia\Model\ExportQuery;
 use Thelia\Model\Order;
 use Thelia\Model\OrderApprovalRequest;
 use Thelia\Test\FixtureFactory;
@@ -345,6 +346,34 @@ final class SalesRepPortfolioScopeBackOfficeTest extends WebIntegrationTestCase
         $this->client->request('GET', '/admin/scheduled-reports');
 
         self::assertSame(404, $this->client->getResponse()->getStatusCode(), 'A scheduled report runs with no administrator: no portfolio would bound it.');
+
+        $crawler = $this->client->request('GET', '/admin/customers');
+        self::assertCount(0, $crawler->filter('[data-testid="bo-nav-scheduled-reports"]'), 'Nor in the menu.');
+    }
+
+    /**
+     * The funnel counts the carts of the whole shop, most of them anonymous: no portfolio narrows it.
+     */
+    public function testTheConversionFunnelIsHiddenFromARepresentative(): void
+    {
+        $funnel = ExportQuery::create()->findOneByRef('thelia.export.conversion_funnel') ?? self::fail('The core has no conversion funnel export.');
+
+        $this->actAs($this->rep);
+        $this->client->request('GET', '/admin/reports/conversion');
+        self::assertSame(404, $this->client->getResponse()->getStatusCode(), 'The screen does not exist.');
+        $crawler = $this->client->request('GET', '/admin/export');
+        self::assertSame(200, $this->client->getResponse()->getStatusCode());
+        self::assertCount(0, $crawler->filter('[data-testid="bo-nav-reports"] a[href$="/admin/reports/conversion"]'), 'Not in the menu.');
+        self::assertCount(0, $crawler->filter('a[href$="/admin/export/'.$funnel->getId().'"]'), 'Not among the exports.');
+        $this->client->request('GET', '/admin/export/'.$funnel->getId());
+        self::assertSame(404, $this->client->getResponse()->getStatusCode(), 'Its export does not exist.');
+
+        $this->actAs($this->administrator());
+        $this->client->request('GET', '/admin/reports/conversion');
+        self::assertSame(200, $this->client->getResponse()->getStatusCode(), 'An administrator who is not marked keeps it.');
+        $crawler = $this->client->request('GET', '/admin/export');
+        self::assertCount(1, $crawler->filter('[data-testid="bo-nav-reports"] a[href$="/admin/reports/conversion"]'));
+        self::assertGreaterThan(0, $crawler->filter('a[href$="/admin/export/'.$funnel->getId().'"]')->count());
     }
 
     private function approvalOf(Customer $buyer, Company $company): OrderApprovalRequest

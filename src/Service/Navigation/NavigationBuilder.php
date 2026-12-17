@@ -375,7 +375,7 @@ final readonly class NavigationBuilder
         $readsCustomers = $this->granted(self::CUSTOMER);
         $entries = [];
 
-        if ($readsOrders) {
+        if ($readsOrders && $this->facts->conversionReportAvailable()) {
             $entries[] = $this->entry('Conversion', 'admin.reports.conversion', new NavigationMatch(pathPrefixes: ['/admin/reports/conversion']));
         }
 

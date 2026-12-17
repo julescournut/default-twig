@@ -379,6 +379,11 @@ final class NavigationBuilderTest extends TestCase
                 return true;
             }
 
+            public function conversionReportAvailable(): bool
+            {
+                return true;
+            }
+
             public function returnsEnabled(): bool
             {
                 return false;

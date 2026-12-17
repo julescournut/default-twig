@@ -24,8 +24,10 @@ use BackOfficeDefaultTwigBundle\Service\Report\CustomerReportsContext;
 use BackOfficeDefaultTwigBundle\Service\Report\SalesReportProvider;
 use BackOfficeDefaultTwigBundle\Service\Report\SalesReportsContext;
 use BackOfficeDefaultTwigBundle\Service\Report\StockReportProvider;
+use BackOfficeDefaultTwigBundle\Service\Sales\PortfolioAccess;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\Routing\Attribute\Route;
 use Thelia\Core\Security\AccessManager;
 use Thelia\Core\Security\Resource\AdminResources;
@@ -40,6 +42,7 @@ final class ReportsController
         private readonly SalesReportProvider $salesReports,
         private readonly StockReportProvider $stockReports,
         private readonly Environment $twig,
+        private readonly PortfolioAccess $portfolio,
     ) {
     }
 
@@ -48,6 +51,11 @@ final class ReportsController
     {
         if ($denied = $this->access->check(AdminResources::ORDER, [], AccessManager::VIEW)) {
             return $denied;
+        }
+
+        // The funnel counts the carts of the whole shop, which no portfolio bounds: it does not exist for a sales representative.
+        if ($this->portfolio->isRestricted()) {
+            throw new NotFoundHttpException();
         }
 
         $range = DateRange::fromPreset((string) $request->query->get('period', DateRange::PRESET_THIRTY_DAYS));

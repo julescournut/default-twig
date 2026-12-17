@@ -27,7 +27,15 @@ interface NavigationFacts
 
     public function subscriptionsAvailable(): bool;
 
+    /**
+     * False for a sales representative: a scheduled report runs with no administrator, so no portfolio bounds it.
+     */
     public function scheduledReportsAvailable(): bool;
+
+    /**
+     * False for a sales representative: the funnel counts the carts of the whole shop, which no portfolio bounds.
+     */
+    public function conversionReportAvailable(): bool;
 
     public function returnsEnabled(): bool;
 
