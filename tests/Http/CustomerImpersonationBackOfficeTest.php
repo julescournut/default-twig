@@ -18,7 +18,7 @@ use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Thelia\Core\Security\AccessManager;
 use Thelia\Core\Security\Resource\AdminResources;
 use Thelia\Domain\Sales\Service\PortfolioResolver;
-use Thelia\Domain\Sales\Service\SalesRepPortfolioManager;
+use Thelia\Domain\Sales\Service\SalesRepPortfolioService;
 use Thelia\Model\Admin;
 use Thelia\Model\ConfigQuery;
 use Thelia\Model\Customer;
@@ -39,7 +39,7 @@ final class CustomerImpersonationBackOfficeTest extends WebIntegrationTestCase
 
     private FixtureFactory $factory;
 
-    private SalesRepPortfolioManager $portfolios;
+    private SalesRepPortfolioService $portfolios;
 
     private Customer $mine;
 
@@ -56,7 +56,7 @@ final class CustomerImpersonationBackOfficeTest extends WebIntegrationTestCase
         $this->injector = new AdminSessionInjector();
         $this->getService(EventDispatcherInterface::class)->addSubscriber($this->injector);
         $this->factory = new FixtureFactory($this->getPropelConnection());
-        $this->portfolios = $this->getService(SalesRepPortfolioManager::class);
+        $this->portfolios = $this->getService(SalesRepPortfolioService::class);
         $title = $this->factory->customerTitle();
         $this->mine = $this->factory->customer($title);
         $this->outside = $this->factory->customer($title);

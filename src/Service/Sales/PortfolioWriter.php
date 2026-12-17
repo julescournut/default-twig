@@ -29,7 +29,7 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 use Thelia\Core\Security\AccessManager;
 use Thelia\Core\Security\Resource\AdminResources;
 use Thelia\Core\Security\SecurityContext;
-use Thelia\Domain\Sales\Service\SalesRepPortfolioManager;
+use Thelia\Domain\Sales\Service\SalesRepPortfolioService;
 use Thelia\Model\Admin;
 
 /**
@@ -53,7 +53,7 @@ final readonly class PortfolioWriter
         private RestrictedAdminGuard $restricted,
         private SecurityContext $securityContext,
         private SalesRepPortfolioRepository $portfolios,
-        private SalesRepPortfolioManager $manager,
+        private SalesRepPortfolioService $portfolioService,
         private UrlGeneratorInterface $urls,
         #[Autowire(service: 'translator')]
         private TranslatorInterface $translator,
@@ -64,7 +64,7 @@ final readonly class PortfolioWriter
     {
         return $this->run($request, $administratorId, function () use ($request, $administratorId): string {
             $salesRep = '1' === (string) $request->request->get('is_sales_rep', '0');
-            $this->manager->markSalesRep($administratorId, $salesRep);
+            $this->portfolioService->markSalesRep($administratorId, $salesRep);
 
             return $salesRep
                 ? $this->translator->trans('This administrator is now a sales representative: they only reach the customers of their portfolio.')
@@ -91,7 +91,7 @@ final readonly class PortfolioWriter
                 throw new PortfolioRefusal($this->translator->trans('Select 100 customers at most at once.'));
             }
 
-            $written = $this->manager->assignCustomers($administratorId, array_values($ids));
+            $written = $this->portfolioService->assignCustomers($administratorId, array_values($ids));
 
             return 0 === $written
                 ? $this->translator->trans('These customers were already in the portfolio.')
@@ -102,7 +102,7 @@ final readonly class PortfolioWriter
     public function assignCustomerGroup(Request $request, int $administratorId): Response
     {
         return $this->run($request, $administratorId, function () use ($request, $administratorId): string {
-            $written = $this->manager->assignCustomerGroup($administratorId, $this->positiveId($request, 'customer_group_id'));
+            $written = $this->portfolioService->assignCustomerGroup($administratorId, $this->positiveId($request, 'customer_group_id'));
 
             return $written
                 ? $this->translator->trans('The customer group was added to the portfolio.')
@@ -113,7 +113,7 @@ final readonly class PortfolioWriter
     public function assignCompany(Request $request, int $administratorId): Response
     {
         return $this->run($request, $administratorId, function () use ($request, $administratorId): string {
-            $written = $this->manager->assignCompany($administratorId, $this->positiveId($request, 'company_id'));
+            $written = $this->portfolioService->assignCompany($administratorId, $this->positiveId($request, 'company_id'));
 
             return $written
                 ? $this->translator->trans('The company was added to the portfolio.')
@@ -124,7 +124,7 @@ final readonly class PortfolioWriter
     public function unassign(Request $request, int $administratorId): Response
     {
         return $this->run($request, $administratorId, function () use ($request, $administratorId): string {
-            $removed = $this->manager->unassign($administratorId, $this->positiveId($request, 'assignment_id'));
+            $removed = $this->portfolioService->unassign($administratorId, $this->positiveId($request, 'assignment_id'));
 
             if (!$removed) {
                 throw new PortfolioRefusal($this->translator->trans('This assignment no longer exists.'));

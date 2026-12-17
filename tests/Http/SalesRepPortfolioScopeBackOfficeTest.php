@@ -23,7 +23,7 @@ use Thelia\Domain\Company\CompanyFacade;
 use Thelia\Domain\Company\DTO\CompanyData;
 use Thelia\Domain\OrderApproval\OrderApprovalStatus;
 use Thelia\Domain\Sales\Service\PortfolioResolver;
-use Thelia\Domain\Sales\Service\SalesRepPortfolioManager;
+use Thelia\Domain\Sales\Service\SalesRepPortfolioService;
 use Thelia\Model\Admin;
 use Thelia\Model\Company;
 use Thelia\Model\ConfigQuery;
@@ -50,7 +50,7 @@ final class SalesRepPortfolioScopeBackOfficeTest extends WebIntegrationTestCase
 
     private FixtureFactory $factory;
 
-    private SalesRepPortfolioManager $portfolios;
+    private SalesRepPortfolioService $portfolios;
 
     private string $word;
 
@@ -80,7 +80,7 @@ final class SalesRepPortfolioScopeBackOfficeTest extends WebIntegrationTestCase
         $this->injector = new AdminSessionInjector();
         $this->getService(EventDispatcherInterface::class)->addSubscriber($this->injector);
         $this->factory = new FixtureFactory($this->getPropelConnection());
-        $this->portfolios = $this->getService(SalesRepPortfolioManager::class);
+        $this->portfolios = $this->getService(SalesRepPortfolioService::class);
         $this->word = 'Zq'.strtoupper(bin2hex(random_bytes(4)));
 
         $title = $this->factory->customerTitle();

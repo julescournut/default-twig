@@ -19,7 +19,7 @@ use Thelia\Core\Security\AccessManager;
 use Thelia\Core\Security\Resource\AdminResources;
 use Thelia\Domain\Company\CompanyFacade;
 use Thelia\Domain\Company\DTO\CompanyData;
-use Thelia\Domain\Sales\Service\SalesRepPortfolioManager;
+use Thelia\Domain\Sales\Service\SalesRepPortfolioService;
 use Thelia\Model\Admin;
 use Thelia\Model\AdminQuery;
 use Thelia\Model\Company;
@@ -42,7 +42,7 @@ final class AdministratorPortfolioBackOfficeTest extends WebIntegrationTestCase
 
     private FixtureFactory $factory;
 
-    private SalesRepPortfolioManager $manager;
+    private SalesRepPortfolioService $manager;
 
     private Admin $representative;
 
@@ -58,7 +58,7 @@ final class AdministratorPortfolioBackOfficeTest extends WebIntegrationTestCase
         $this->getService(EventDispatcherInterface::class)->addSubscriber($this->injector);
 
         $this->factory = new FixtureFactory($this->getPropelConnection());
-        $this->manager = $this->getService(SalesRepPortfolioManager::class);
+        $this->manager = $this->getService(SalesRepPortfolioService::class);
 
         $admin = $this->factory->admin();
         $admin->eraseCredentials();

@@ -17,7 +17,7 @@ namespace BackOfficeDefaultTwigBundle\Service\Sales;
 use Propel\Runtime\ActiveQuery\ModelCriteria;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Thelia\Domain\Sales\Service\PortfolioResolver;
-use Thelia\Domain\Sales\Service\SalesRepPortfolioManager;
+use Thelia\Domain\Sales\Service\SalesRepPortfolioService;
 
 /**
  * Which customers the administrator of the request reaches. An administrator not marked a sales
@@ -29,7 +29,7 @@ final readonly class PortfolioAccess
 {
     public function __construct(
         private PortfolioResolver $resolver,
-        private ?SalesRepPortfolioManager $manager = null,
+        private ?SalesRepPortfolioService $portfolios = null,
     ) {
     }
 
@@ -41,8 +41,8 @@ final readonly class PortfolioAccess
     {
         $adminId = $this->scopeAdminId();
 
-        if (null !== $adminId && $customerId > 0 && null !== $this->manager) {
-            $this->manager->assignCustomers($adminId, [$customerId]);
+        if (null !== $adminId && $customerId > 0 && null !== $this->portfolios) {
+            $this->portfolios->assignCustomers($adminId, [$customerId]);
         }
     }
 
@@ -101,9 +101,9 @@ final readonly class PortfolioAccess
      */
     public function sqlCondition(string $customerIdColumn): string
     {
-        $subquery = $this->resolver->customerIdsSubquery();
+        $condition = $this->condition($customerIdColumn);
 
-        return null === $subquery ? '' : \sprintf(' AND %s IN (%s)', $customerIdColumn, $subquery);
+        return null === $condition ? '' : ' AND '.$condition;
     }
 
     /**
@@ -111,9 +111,7 @@ final readonly class PortfolioAccess
      */
     public function condition(string $customerIdColumn): ?string
     {
-        $subquery = $this->resolver->customerIdsSubquery();
-
-        return null === $subquery ? null : \sprintf('%s IN (%s)', $customerIdColumn, $subquery);
+        return $this->resolver->isRestricted() ? $this->resolver->sqlCondition($customerIdColumn) : null;
     }
 
     public function sqlWhere(string $customerIdColumn): string
