@@ -256,6 +256,7 @@ return [
     'Combination builder' => '组合构建器',
     'Combination reference' => '组合参考编号',
     'Combinations' => '组合',
+    'Prices & stock' => '价格与库存',
     'combinations will be generated.' => '将生成组合。',
     'Comma-separated templates this binding is limited to. Leave empty to apply everywhere.' => '此绑定限定的模板，多个用英文逗号分隔。留空则应用于所有模板。',
     'Company' => '公司',

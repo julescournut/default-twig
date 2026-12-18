@@ -257,6 +257,7 @@ return [
     'Combination builder' => 'Combinatietool',
     'Combination reference' => 'Combinatiereferentie',
     'Combinations' => 'Combinaties',
+    'Prices & stock' => 'Prijzen en voorraad',
     'combinations will be generated.' => 'combinaties worden gegenereerd.',
     'Comma-separated templates this binding is limited to. Leave empty to apply everywhere.' => 'Kommagescheiden sjablonen waartoe deze koppeling beperkt is. Laat leeg om overal toe te passen.',
     'Company' => 'Bedrijf',

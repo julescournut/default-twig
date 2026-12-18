@@ -256,6 +256,7 @@ return [
     'Combination builder' => 'Билдер комбинаций',
     'Combination reference' => 'Ссылка комбинации',
     'Combinations' => 'Комбинации',
+    'Prices & stock' => 'Цены и остатки',
     'combinations will be generated.' => 'комбинаций будет сгенерировано.',
     'Comma-separated templates this binding is limited to. Leave empty to apply everywhere.' => 'Шаблоны через запятую, к которым ограничена эта привязка. Оставьте пустым для применения везде.',
     'Company' => 'Компания',

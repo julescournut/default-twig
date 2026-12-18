@@ -256,6 +256,7 @@ return [
     'Combination builder' => 'Kombinasyon Oluşturucu',
     'Combination reference' => 'Kombinasyon referans',
     'Combinations' => 'Kombinasyonlar',
+    'Prices & stock' => 'Fiyatlar ve stok',
     'combinations will be generated.' => 'kombinasyon oluşturulacak.',
     'Comma-separated templates this binding is limited to. Leave empty to apply everywhere.' => 'Bu bağlamanın uygulanacağı virgülle ayrılmış şablonlar. Her yerde uygulamak için boş bırakın.',
     'Company' => 'Firma',

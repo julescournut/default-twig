@@ -256,6 +256,7 @@ return [
     'Combination builder' => 'Δημιουργός συνδυασμών',
     'Combination reference' => 'Κωδικός συνδυασμού',
     'Combinations' => 'Συνδυασμοί',
+    'Prices & stock' => 'Τιμές και απόθεμα',
     'combinations will be generated.' => 'συνδυασμοί θα δημιουργηθούν.',
     'Comma-separated templates this binding is limited to. Leave empty to apply everywhere.' => 'Πρότυπα διαχωρισμένα με κόμμα στα οποία περιορίζεται αυτή η σύνδεση. Αφήστε κενό για εφαρμογή παντού.',
     'Company' => 'Εταιρεία',

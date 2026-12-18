@@ -256,6 +256,7 @@ return [
     'Combination builder' => 'ترکیب ساز',
     'Combination reference' => 'مرجع ترکیب',
     'Combinations' => 'ترکیب‌ها',
+    'Prices & stock' => 'قیمت‌ها و موجودی',
     'combinations will be generated.' => 'ترکیب‌ها ایجاد خواهند شد.',
     'Comma-separated templates this binding is limited to. Leave empty to apply everywhere.' => 'قالب‌های جداشده با کاما که این اتصال به آن‌ها محدود است. برای اعمال در همه جا، خالی بگذارید.',
     'Company' => 'شرکت',

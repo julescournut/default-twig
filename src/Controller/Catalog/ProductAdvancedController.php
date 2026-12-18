@@ -33,6 +33,7 @@ use BackOfficeDefaultTwigBundle\Service\Product\UnknownUnitCodeException;
 use BackOfficeDefaultTwigBundle\Service\Purchasing\MarginScreens;
 use BackOfficeDefaultTwigBundle\Service\SaleUnit\RestrictedAdminGuard;
 use Propel\Runtime\ActiveQuery\Criteria;
+use Psr\Log\LoggerInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\ParameterBag;
 use Symfony\Component\HttpFoundation\RedirectResponse;
@@ -137,6 +138,7 @@ final class ProductAdvancedController
         private readonly MarginScreens $margins,
         private readonly AdminLogger $adminLogger,
         private readonly EditLocaleResolver $editLocale,
+        private readonly LoggerInterface $logger,
     ) {
     }
 
@@ -1570,6 +1572,11 @@ final class ProductAdvancedController
 
     private function noticeGridPostedByPlace(Request $request): void
     {
+        $this->logger->warning(
+            'Combination grid refused: its fields are named by their place (quantity[]), the grid reads them by combination (quantity[12]).',
+            ['path' => $request->getPathInfo()],
+        );
+
         if (!$request->hasSession()) {
             return;
         }
@@ -1577,7 +1584,7 @@ final class ProductAdvancedController
         $session = $request->getSession();
         if ($session instanceof FlashBagAwareSessionInterface) {
             $session->getFlashBag()->add('danger', $this->translator->trans(
-                'Nothing was saved: this copy of the grid names its fields by their place (quantity[]), and the grid reads them by combination (quantity[12]).',
+                'Nothing was saved: the page is out of date. Reload it and enter your changes again.',
             ));
         }
     }

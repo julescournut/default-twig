@@ -256,6 +256,7 @@ return [
     'Combination builder' => 'בונה צירופים',
     'Combination reference' => 'אסמכתה לצירוף',
     'Combinations' => 'צירופים',
+    'Prices & stock' => 'מחירים ומלאי',
     'combinations will be generated.' => 'שילובים ייווצרו.',
     'Comma-separated templates this binding is limited to. Leave empty to apply everywhere.' => 'תבניות מופרדות בפסיקים שאליהן מוגבלת קישור זה. השאר ריק להחלה בכל מקום.',
     'Company' => 'חברה',

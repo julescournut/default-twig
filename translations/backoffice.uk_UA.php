@@ -256,6 +256,7 @@ return [
     'Combination builder' => 'Конструктор комбінацій',
     'Combination reference' => 'Артикул комбінації',
     'Combinations' => 'Комбінації',
+    'Prices & stock' => 'Ціни та залишки',
     'combinations will be generated.' => 'комбінацій буде згенеровано.',
     'Comma-separated templates this binding is limited to. Leave empty to apply everywhere.' => 'Шаблони (через кому), до яких обмежено це прив\'язування. Залиште порожнім для застосування скрізь.',
     'Company' => 'Компанія',

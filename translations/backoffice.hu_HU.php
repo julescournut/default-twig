@@ -256,6 +256,7 @@ return [
     'Combination builder' => 'Termék-variáció készítő',
     'Combination reference' => 'Kombináció hivatkozás',
     'Combinations' => 'Kombinációk',
+    'Prices & stock' => 'Árak és készlet',
     'combinations will be generated.' => 'kombináció lesz generálva.',
     'Comma-separated templates this binding is limited to. Leave empty to apply everywhere.' => 'Vesszővel elválasztott sablonok, amelyekre ez a kötés korlátozódik. Hagyja üresen, hogy mindenhol érvényes legyen.',
     'Company' => 'Cég',

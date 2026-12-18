@@ -232,7 +232,7 @@ final class ProductCombinationIdentifiersTest extends WebIntegrationTestCase
         self::assertSame($quantity, (float) $this->fresh($pse)->getQuantity(), 'Read by id from a list, the stock would be written 0.');
         self::assertSame(2.5, (float) $this->fresh($pse)->getWeight());
         $crawler = $this->client->followRedirect();
-        self::assertStringContainsString('by their place', $crawler->filter('[data-testid="bo-flash-danger"]')->text());
+        self::assertStringContainsString('the page is out of date', $crawler->filter('[data-testid="bo-flash-danger"]')->text());
     }
 
     public function testTheGridNamesItsFieldsByTheIdOfTheCombination(): void

@@ -256,6 +256,7 @@ return [
     'Combination builder' => 'Pembuat kombinasi',
     'Combination reference' => 'Referensi kombinasi',
     'Combinations' => 'Kombinasi',
+    'Prices & stock' => 'Harga & stok',
     'combinations will be generated.' => 'kombinasi akan dihasilkan.',
     'Comma-separated templates this binding is limited to. Leave empty to apply everywhere.' => 'Template yang dibatasi oleh binding ini, dipisahkan koma. Kosongkan untuk diterapkan di semua tempat.',
     'Company' => 'Perusahaan',

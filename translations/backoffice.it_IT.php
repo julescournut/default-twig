@@ -304,6 +304,7 @@ return [
     'Combination builder' => 'Generatore di combinazione',
     'Combination reference' => 'Riferimento di combinazione',
     'Combinations' => 'Combinazioni',
+    'Prices & stock' => 'Prezzi e magazzino',
     'combinations will be generated.' => 'combinazioni verranno generate.',
     'Comma-separated templates this binding is limited to. Leave empty to apply everywhere.' => 'Template separati da virgola a cui questo binding è limitato. Lasciare vuoto per applicarlo ovunque.',
     'Company' => 'Azienda',

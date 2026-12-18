@@ -256,6 +256,7 @@ return [
     'Combination builder' => 'منشئ مجموعة',
     'Combination reference' => 'إشارة الجمع',
     'Combinations' => 'التركيبات',
+    'Prices & stock' => 'الأسعار والمخزون',
     'combinations will be generated.' => 'سيتم إنشاء التركيبات.',
     'Comma-separated templates this binding is limited to. Leave empty to apply everywhere.' => 'قوالب مفصولة بفاصلة يقتصر عليها هذا الربط. اتركه فارغًا للتطبيق في كل مكان.',
     'Company' => 'شركة',

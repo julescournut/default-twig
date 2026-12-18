@@ -256,6 +256,7 @@ return [
     'Combination builder' => 'Generator kombinacji',
     'Combination reference' => 'Nr ref. kombinacji',
     'Combinations' => 'Kombinacje',
+    'Prices & stock' => 'Ceny i stany magazynowe',
     'combinations will be generated.' => 'kombinacje zostaną wygenerowane.',
     'Comma-separated templates this binding is limited to. Leave empty to apply everywhere.' => 'Szablony oddzielone przecinkami, do których ograniczone jest to powiązanie. Pozostaw puste, aby zastosować wszędzie.',
     'Company' => 'Firma',

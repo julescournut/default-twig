@@ -257,6 +257,7 @@ return [
     'Combination builder' => 'Construtor de combinações',
     'Combination reference' => 'Referência de combinação',
     'Combinations' => 'Combinações',
+    'Prices & stock' => 'Preços e stock',
     'combinations will be generated.' => 'combinações serão geradas.',
     'Comma-separated templates this binding is limited to. Leave empty to apply everywhere.' => 'Templates separados por vírgula aos quais esta ligação se limita. Deixe vazio para aplicar em todo o lado.',
     'Company' => 'Empresa',

@@ -256,6 +256,7 @@ return [
     'Combination builder' => 'Sestavení kombinací',
     'Combination reference' => 'Reference kombinace',
     'Combinations' => 'Kombinace',
+    'Prices & stock' => 'Ceny a sklad',
     'combinations will be generated.' => 'kombinací bude vygenerováno.',
     'Comma-separated templates this binding is limited to. Leave empty to apply everywhere.' => 'Šablony oddělené čárkou, na které se toto vazba omezuje. Ponechte prázdné pro použití všude.',
     'Company' => 'Společnost',
