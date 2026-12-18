@@ -743,7 +743,6 @@ return [
     'Items taxes' => 'Btw op artikelen',
     'Items to translate' => 'Te vertalen items',
     'Just now' => 'Zojuist',
-    'Kg' => 'Kg',
     'kg' => 'kg',
     'Label' => 'Label',
     'Language' => 'Taal',

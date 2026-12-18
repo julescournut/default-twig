@@ -742,7 +742,6 @@ return [
     'Items taxes' => 'Налоги по позициям',
     'Items to translate' => 'Что перевести',
     'Just now' => 'Только что',
-    'Kg' => 'кг.',
     'kg' => 'кг',
     'Label' => 'Метка',
     'Language' => 'Язык',

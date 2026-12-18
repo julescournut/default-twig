@@ -741,7 +741,6 @@ return [
     'Items taxes' => 'Podatki od pozycji',
     'Items to translate' => 'Elementy do przetłumaczenia',
     'Just now' => 'Przed chwilą',
-    'Kg' => 'Kg',
     'kg' => 'kg',
     'Label' => 'Etykieta',
     'Language' => 'Język',

@@ -1386,7 +1386,6 @@ return [
     'Items to translate' => 'Éléments à traduire',
     'Just now' => 'À l\'instant',
     'Keep editing' => 'Continuer',
-    'Kg' => 'kg',
     'kg' => 'kg',
     'Label' => 'Libellé',
     'Language' => 'Langue',

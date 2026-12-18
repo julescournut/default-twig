@@ -741,7 +741,6 @@ return [
     'Items taxes' => 'ضرائب العناصر',
     'Items to translate' => 'العناصر المراد ترجمتها',
     'Just now' => 'الآن',
-    'Kg' => 'كجم',
     'kg' => 'كجم',
     'Label' => 'التسمية',
     'Language' => 'اللّغة',

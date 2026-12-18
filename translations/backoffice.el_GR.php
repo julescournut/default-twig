@@ -741,7 +741,6 @@ return [
     'Items taxes' => 'Φόροι ειδών',
     'Items to translate' => 'Στοιχεία προς μετάφραση',
     'Just now' => 'Μόλις τώρα',
-    'Kg' => 'Kg',
     'kg' => 'kg',
     'Label' => 'Ετικέτα',
     'Language' => 'Γλώσσα',

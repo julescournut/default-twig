@@ -741,7 +741,6 @@ return [
     'Items taxes' => 'מסים על פריטים',
     'Items to translate' => 'פריטים לתרגום',
     'Just now' => 'הרגע',
-    'Kg' => 'ק"ג',
     'kg' => 'ק"ג',
     'Label' => 'תווית',
     'Language' => 'שפה',

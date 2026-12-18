@@ -741,7 +741,6 @@ return [
     'Items taxes' => '商品税额',
     'Items to translate' => '待翻译条目',
     'Just now' => '刚刚',
-    'Kg' => '千克',
     'kg' => '千克',
     'Label' => '标签',
     'Language' => '语言',

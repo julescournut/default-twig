@@ -741,7 +741,6 @@ return [
     'Items taxes' => 'Tételek adói',
     'Items to translate' => 'Fordítandó elemek',
     'Just now' => 'Most',
-    'Kg' => 'Kg',
     'kg' => 'kg',
     'Label' => 'Felirat',
     'Language' => 'Nyelv',

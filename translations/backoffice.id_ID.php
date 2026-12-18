@@ -741,7 +741,6 @@ return [
     'Items taxes' => 'Pajak item',
     'Items to translate' => 'Item yang perlu diterjemahkan',
     'Just now' => 'Baru saja',
-    'Kg' => 'Kg',
     'kg' => 'kg',
     'Label' => 'Label',
     'Language' => 'Bahasa',

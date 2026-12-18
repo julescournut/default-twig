@@ -741,7 +741,6 @@ return [
     'Items taxes' => 'Ürün vergileri',
     'Items to translate' => 'Öğeleri çevirmek için',
     'Just now' => 'Şu an',
-    'Kg' => 'Kg',
     'kg' => 'kg',
     'Label' => 'Etiket',
     'Language' => 'Dil',

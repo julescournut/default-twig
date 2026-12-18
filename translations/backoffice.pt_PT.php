@@ -742,7 +742,6 @@ return [
     'Items taxes' => 'Impostos dos artigos',
     'Items to translate' => 'Itens a traduzir',
     'Just now' => 'Agora mesmo',
-    'Kg' => 'Kg',
     'kg' => 'kg',
     'Label' => 'Etiqueta',
     'Language' => 'Idioma',

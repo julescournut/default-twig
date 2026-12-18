@@ -741,7 +741,6 @@ return [
     'Items taxes' => 'مالیات اقلام',
     'Items to translate' => 'موارد ترجمه',
     'Just now' => 'همین الان',
-    'Kg' => 'کیلوگرم',
     'kg' => 'کیلوگرم',
     'Label' => 'برچسب',
     'Language' => 'زبان',

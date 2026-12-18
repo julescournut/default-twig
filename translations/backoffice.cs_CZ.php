@@ -742,7 +742,6 @@ return [
     'Items taxes' => 'Daně položek',
     'Items to translate' => 'Položky k překladu',
     'Just now' => 'Právě teď',
-    'Kg' => 'Kg',
     'kg' => 'kg',
     'Label' => 'Popisek',
     'Language' => 'Jazyk',
